@@ -96,6 +96,32 @@
     "discussionNumber": 3
   },
   {
+    "slug": "download-burst",
+    "name": "Download burst",
+    "description": "Alert when one person downloads more items than you allow in a day.",
+    "group": "policies",
+    "kind": "policy",
+    "minServerVersion": "3.0.0",
+    "inputs": [
+      {
+        "key": "downloads",
+        "label": "Downloads allowed",
+        "required": false,
+        "kind": "number",
+        "min": 1,
+        "max": 1000,
+        "default": 5
+      }
+    ],
+    "sentence": "When an account downloads media, and only if the number of downloads is above 5. Flag it.",
+    "effects": ["violation", "everyServer"],
+    "code": "tracearr1.jVLLjtswDPwVgehRCfxK6_hWoH9QoJfFIqAk2hFWllw94hqB_71Q3A2SRQ-rE4GhyOHMXEFRr62O2lnoroAyV-GpfHldOUhnlb5jg3dpytD1CXi5AlkUhhR00Sfi0GsyCjpQbrbGoQonbU-ztsrNwEFnqOxLWYivtDvKEneNqGjXqm-4K_69qi5q4OAm8hidhw6GCBwm9DjeyGzjTmeXfICualYOFzSJMvZF2ynFRwKwrq_8I83PEqlgzWK8aZs_TM5ouQCHIN2U160cAl3I67hABzN6q-0AHKLXw0D-vwp9dnWZ5yx5DaCULtm4H0lpPL1fRmojpyhIr6fNUfhuyEc2n8kyZ4lN5IOz7K4GG50npiONgcUzWra4xNAYNzNtGTKFyx6yjXYgP3lts5Z10RTYSKorbJRo1BEPbdOSoIMgUWEvyuLQNH1bVQIl9mVPx6OSsu2VarGuKuBbgN4l1BRyGLJTm0SKekwmQnfg8EbLk3139W0aBXngYFCQgQ5-3I-6HUAKOIz4B7qyKAoOo7bQlRw8_U7aZwN6NIFyGj76OWr7k_yF_C_yYdOx3hf7AjhYHOlhFxPJh3iLwJlGvPeXHIJJwwPz3da5_gU",
+    "fingerprint": "3040a4ce32a4db4d9a5848ebe5beb2afb10544f822bacaf1fe99dcc8fdd8a322",
+    "builtin": true,
+    "verified": true,
+    "discussionNumber": 24
+  },
+  {
     "slug": "geo-restriction",
     "name": "Blocked countries",
     "description": "Raise a violation when a stream comes from a country you block.",
@@ -288,7 +314,7 @@
         "kind": "destinations"
       }
     ],
-    "sentence": "When newsletter.failed, send a notification.",
+    "sentence": "When a newsletter send fails, send a notification.",
     "effects": ["tellsOnly", "everyServer"],
     "code": "tracearr1.pZHBbuMgEIZfBY32iCNjZ53YD9FLq16qHsYwOKMScAG3iqK8e4XTptuV9rScBjH888_3n8GQZc-Zg4fhDKhLlX6UT2cgj6MjA0OOC0lgAwMoq3Q9dlT1WmG1HRuq9maHVf15mqZuQEIORewX-3nJMJTrRUI-zQQDJPIGLs8XCTp4w7fRUwzLXCaXpxf2ZZwPmS1rXJ1KSDoUiXMRizxNFP_LqYKbKU_vyVHOFDcWuWitDg0lHXm-goIHck6gMJQy-9WTeD-QFyi-v4uynigaSYQoIqE-UBLBu5OYMWYRrOCchOOUNyDBsp8ozpF9AaVrZW3fjsrgDlvcK701qFo9Ijaoab-3pDscbbfVqu-b-rfdtZ2h7a7VTa-6gn7F-Be6BBLWLK64Xuh0DeXG-Y-VSq_DkRwMcF92WfsivS4cvxBfnv-V0JH9PcU3io8U05Vas2k3NUjweCyk775RfZIuuR7oiLcvSkJyy_Qjluorlg8",
     "fingerprint": "c01ff93b1da7a3a81c4da13cbaa2ace88fec6abf64c199205f736de473c29162",
@@ -506,6 +532,47 @@
     "builtin": true,
     "verified": true,
     "discussionNumber": 16
+  },
+  {
+    "slug": "stop-continuous-play",
+    "name": "Stop streams left playing",
+    "description": "Stop a stream once its viewer has played past the minutes you allow without a break.",
+    "group": "housekeeping",
+    "kind": "notification",
+    "minServerVersion": "3.4.0",
+    "inputs": [
+      {
+        "key": "minutes",
+        "label": "Played for",
+        "required": false,
+        "kind": "duration",
+        "unit": "minutes",
+        "min": 1,
+        "max": 1440,
+        "default": 240
+      },
+      {
+        "key": "server",
+        "label": "Server",
+        "required": false,
+        "kind": "server"
+      },
+      {
+        "key": "message",
+        "label": "Message shown to the viewer",
+        "required": false,
+        "kind": "text",
+        "maxLength": 500,
+        "default": "Your stream was stopped after playing for a long time without a break. Start it again to keep watching"
+      }
+    ],
+    "sentence": "When a viewer has played for 240 minutes without a break or a pause of a minute or more, stop the stream.",
+    "effects": ["kill", "allServers"],
+    "code": "tracearr1.pVNfa9swEP8q4tijE2zHblp_g8EGY4XBGKUo8sk-YkuedGoaQr77kJV4Tcue5if5JN3v3-kELWoyxGQNNCeQKq78zfLXCdDI3YAtNOwCZkAtNFDoQuW7O1w9qEKuql2Jq_t2K1f55SurvIQMRvRedhg7fiIzBYZmqZ0z4OOE0MCehuHZs0M5wvnpnIGypqWFS-dsmCKVuLUnE_GNZdKk5Ew9A6_sNKN4dC_oPrc3iKkI54joqOvQ_ZewAjKYpJPjzG4kExj9rcRL7RwPBo_f0SP7hPNXtkfvyZr1NMgjts_auqS-Ra8cTSkVeGQ7CSmSPcIahYLYixfCAzrRSy_SfTFJz4J7FBd0cbRByGGwB3Eg7m1gIcXOodyvIQNNpkM3OTKRsK7qqijV5q4stqjrnVZllddl2arN_UbX-kEVD7qsyqq9L3VRqKKut_Um39Z3FZZqk0OWUoIGehs87hEnMh1kMFuS7G5RyzAwNGWVZ7DH4xunlmDb4K6hDnKHAzTwLemL_mQwyldoiip2GMlAU2Tg8HcgF3PUcvCYQTB0m8LpgnYZhAVs-b9CPV4L73rGFgt9-GmDuwZykF54ttOErZCa0c1xkOkiXyHFYE0nmEb8EIJ4ZOlYEAvZSTKCrYi2iYNk1SfzLh5dHsxCm_GV35D-mvaF7-1hbhOHIM1HMuwLmo57aOo8_6js6V9vaiST7PiBzqdZ3KyrdczayBGvo5l88GJAzVft84vscZTL1SIDP4Ques52WilrmEywwa_iFTj_AQ",
+    "fingerprint": "f45412c36217ef5bfc240522dc383f5f9c19f2424d82f11c15575307564e2c30",
+    "builtin": true,
+    "verified": true,
+    "discussionNumber": 25
   },
   {
     "slug": "stream-ended",
