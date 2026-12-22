@@ -355,24 +355,26 @@ Discord and email keep the fields and card Tracearr builds around your text; onl
 
 A variable has to be available from every trigger you picked, since any one of them can be the one that fires. The builder marks a variable a trigger can't supply, and until it is fixed, Save takes you to the first problem instead of saving. These are the variables each trigger supplies:
 
-| Trigger                                                           | Variables                                                                                                                                                                                                                                |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A stream starts, is first seen, changes transcoding, or is paused | `user.username`, `user.identityName`, `session.name`, `session.mediaTitle`, `session.mediaType`, `session.seasonNumber`, `session.episodeNumber`, `session.sourceDynamicRange`, `session.sourceVideoCodec`, `server.name`, `server.type` |
-| A stream stops                                                    | The stream variables above, and `durationMinutes`                                                                                                                                                                                        |
-| A stream sits paused                                              | The stream variables above, and `minutes`                                                                                                                                                                                                |
-| An account goes quiet                                             | `user.username`, `user.identityName`, `server.name`, `server.type`, `days`                                                                                                                                                               |
-| An account plays from a new device                                | `user.username`, `user.identityName`, `session.mediaTitle`, `session.mediaType`, `server.name`, `server.type`, `device.name`, `device.platform`, `device.product`, `device.location`                                                     |
-| An account's trust score changes                                  | `user.username`, `user.identityName`, `server.name`, `server.type`, `trust.previous`, `trust.new`, `trust.reason`                                                                                                                        |
-| An account downloads media                                        | `user.username`, `user.identityName`, `server.name`, `server.type`, `download.title`, `download.app`, `download.device`, `download.last24h`                                                                                              |
-| A server goes down or comes back up                               | `server.name`, `server.type`                                                                                                                                                                                                             |
-| A plugin update is available                                      | `server.name`, `server.type`, `installedVersion`, `latestVersion`, `downloadUrl`                                                                                                                                                         |
-| A server update is available                                      | `server.name`, `server.type`, `installedVersion`, `latestVersion`, `releaseUrl`                                                                                                                                                          |
-| A Tracearr update is available                                    | `installedVersion`, `latestVersion`, `releaseUrl`                                                                                                                                                                                        |
-| Media is added                                                    | `media.title`, `media.name`, `media.show`, `media.season`, `media.episode`, `media.episodeCount`, `media.type`, `media.year`, `media.library`, `media.server`, `server.name`, `server.type`                                              |
-| Media is upgraded                                                 | The media variables above, and `media.from.*` and `media.to.*` for `resolution`, `dynamicRange`, `videoCodec`, `audioCodec`, `audioChannels` and `fileSize`                                                                              |
-| A newsletter is sent, or fails                                    | `newsletter.name`, `newsletter.outcome`, `newsletter.recipientCount`, `newsletter.error`                                                                                                                                                 |
+| Trigger                                                       | Variables                                                                                                                                                                                                                                |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A stream changes transcoding, is paused, or counts as watched | `user.username`, `user.identityName`, `session.name`, `session.mediaTitle`, `session.mediaType`, `session.seasonNumber`, `session.episodeNumber`, `session.sourceDynamicRange`, `session.sourceVideoCodec`, `server.name`, `server.type` |
+| A stream starts or is first seen                              | The first row's variables, and `session.profile`                                                                                                                                                                                         |
+| A stream stops                                                | The first row's variables, `session.profile` and `durationMinutes`                                                                                                                                                                       |
+| A stream sits paused                                          | The first row's variables, and `minutes`                                                                                                                                                                                                 |
+| A viewer plays without a break                                | The first row's variables, and `minutes`, the minutes played on the count that fired                                                                                                                                                     |
+| An account goes quiet                                         | `user.username`, `user.identityName`, `server.name`, `server.type`, `days`                                                                                                                                                               |
+| An account plays from a new device                            | `user.username`, `user.identityName`, `session.mediaTitle`, `session.mediaType`, `server.name`, `server.type`, `device.name`, `device.platform`, `device.product`, `device.location`                                                     |
+| An account's trust score changes                              | `user.username`, `user.identityName`, `server.name`, `server.type`, `trust.previous`, `trust.new`, `trust.reason`                                                                                                                        |
+| An account downloads media                                    | `user.username`, `user.identityName`, `server.name`, `server.type`, `download.title`, `download.app`, `download.device`, `download.last24h`                                                                                              |
+| A server goes down or comes back up                           | `server.name`, `server.type`                                                                                                                                                                                                             |
+| A plugin update is available                                  | `server.name`, `server.type`, `installedVersion`, `latestVersion`, `downloadUrl`                                                                                                                                                         |
+| A server update is available                                  | `server.name`, `server.type`, `installedVersion`, `latestVersion`, `releaseUrl`                                                                                                                                                          |
+| A Tracearr update is available                                | `installedVersion`, `latestVersion`, `releaseUrl`                                                                                                                                                                                        |
+| Media is added                                                | `media.title`, `media.name`, `media.show`, `media.season`, `media.episode`, `media.episodeCount`, `media.type`, `media.year`, `media.library`, `media.server`, `server.name`, `server.type`                                              |
+| Media is upgraded                                             | The media variables above, and `media.from.*` and `media.to.*` for `resolution`, `dynamicRange`, `videoCodec`, `audioCodec`, `audioChannels` and `fileSize`                                                                              |
+| A newsletter is sent, or fails                                | `newsletter.name`, `newsletter.outcome`, `newsletter.recipientCount`, `newsletter.error`                                                                                                                                                 |
 
-`session.name` is the show name and episode code for an episode (the code reads like S01 · E06) and the title for anything else. `media.name` names library items the same way.
+`session.name` is the show name and episode code for an episode (the code reads like S01 · E06) and the title for anything else. `media.name` names library items the same way. `session.profile` is the name of the profile that played when it isn't the account's main one, and empty otherwise; see [What are profiles?](/faq#what-are-profiles).
 
 ##### Priority
 
@@ -466,18 +468,24 @@ The picker groups them the way they're grouped here. Search it by what you want 
 
 ### Sessions
 
-| Trigger                     | Fires when                                                             |
-| --------------------------- | ---------------------------------------------------------------------- |
-| A stream starts             | Playback is confirmed, about thirty seconds after Tracearr sees it     |
-| A stream is first seen      | Tracearr first notices a stream, before the thirty-second confirmation |
-| A stream stops              | Playback ends, however it ended                                        |
-| Transcoding starts or stops | The server switches a stream between direct play and transcoding       |
-| A stream is paused          | The moment someone pauses                                              |
-| A stream sits paused        | A stream has been paused longer than the minutes you set               |
+| Trigger                        | Fires when                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| A stream starts                | Playback is confirmed, about thirty seconds after Tracearr sees it             |
+| A stream is first seen         | Tracearr first notices a stream, before the thirty-second confirmation         |
+| A stream stops                 | Playback ends, however it ended                                                |
+| Transcoding starts or stops    | The server switches a stream between direct play and transcoding               |
+| A stream is paused             | The moment someone pauses                                                      |
+| A stream sits paused           | A stream has been paused longer than the minutes you set                       |
+| A viewer plays without a break | A viewer has played back to back on one device longer than the minutes you set |
+| A stream counts as watched     | A stream passes the watched threshold set in Settings for its media type       |
 
 **A stream is first seen** fires the moment Tracearr notices a new stream. Every stream is held for about thirty seconds before it is recorded, which keeps phantoms out of your history, and **A stream starts** fires once that hold clears. First seen doesn't wait. That has a cost: a stream that dies during the hold, someone pressing stop straight away or a player that never really got going, has already fired, on a session your history will never show. An alert a person reads can afford the thirty seconds. A webhook another app acts on usually can't, and that's what this trigger is for.
 
 **A stream sits paused** carries its own settings: the number of minutes, and whether that's counted **this time** or **in total**. This time resets when the user resumes; in total adds up every pause in the session.
+
+**A viewer plays without a break** carries the number of minutes, from 1 to 1440, and a switch, **A pause of a minute or more restarts the count**. A new one starts at 240 minutes with the switch on. The count follows one viewer on one device across back-to-back streams, so an evening of episodes adds up. A gap of more than five minutes between one stream stopping and the next starting begins a new count. Paused time is never counted, and music and photos are left out. A stream Tracearr stopped ends the count, so a viewer who starts again after the automation stopped them begins from zero.
+
+With the switch off, it fires once for each stretch of play. With it on, a pause of a minute or more starts the count over, and it can fire again once the count reaches the minutes a second time. Tracearr can't see whether anyone is in the room. With the switch off it will stop a viewer who is awake and watching, and with it on, one who never pauses. Typing "asleep" or "binge" in the picker finds it.
 
 A stream that stops because its server was deleted mid-play doesn't fire the stop trigger. There's no server left to say it happened on.
 
@@ -522,7 +530,19 @@ These three are checked every six hours, and both outbound checks have a switch:
 | Media is added    | A library item is stored for the first time                                                                             |
 | Media is upgraded | An item that was already there changes resolution, dynamic range, video codec, audio codec, audio channels or file size |
 
-Both come out of the library sync. When your server pushes library events they arrive about 30 seconds later; otherwise they wait for the next scheduled sync. The first sync of a library announces nothing, since every item in it would be new, and one sync run announces at most 20 changes before it goes quiet.
+Both come out of the library sync. When your server pushes library events they arrive about 30 seconds later; otherwise they wait for the next scheduled sync. The first sync of a library announces nothing, since every item in it would be new. One sync run announces at most 20 changes before it goes quiet, and everything new under one show (the show, its seasons, its episodes) counts as one change however much of it arrived.
+
+**Media is added** waits for more episodes of the same show before it sends. The builder row reads "Media is added. Wait `2` minutes for more episodes of the same show", and the wait goes from 0 to 5 minutes, 2 by default. Each automation holds its own batch for each show, and the batch goes out once no sync has added to it for that automation's wait, or 10 minutes after it opened, whichever comes first. At 0 nothing is held and the messages go out at the end of each sync. Only new shows, seasons and episodes wait. Movies, music and every upgrade go out at the end of the sync as before.
+
+When a batch goes out, a show's new episodes send one message per season, whether the season is new or was already there. A season that arrived in the same batch carries its episodes as a count. Two or more new episodes of a season that was already there merge into one message, and a single episode still sends on its own, as does an episode Tracearr can't place in a season. A merged message names the season, lists the episodes as "6 episodes added: E05-E10" on Discord and email (gaps list one by one, as in `E01-E03, E07`), and its links open the season. Behind it is the lowest-numbered episode, so a condition on Item Type "Episode" still matches and quality conditions read that episode. In a custom text for a merged message:
+
+| Variable             | Holds                                           |
+| -------------------- | ----------------------------------------------- |
+| `media.title`        | The season's title                              |
+| `media.name`         | The show and the season                         |
+| `media.episode`      | Every episode number in the batch, as in `5-10` |
+| `media.episodeCount` | How many episodes the message covers            |
+| `media.type`         | `episode`                                       |
 
 An upgrade fires on any change to those six values, a drop included. To hear about improvements only, add a condition such as "Resolution is at least 4K". An upgrade message can name both sides: `{{media.title}}: {{media.from.resolution}} → {{media.to.resolution}}`.
 
@@ -673,14 +693,14 @@ Use the trash button on the automation's row, or select several rows and choose 
 
 ## Ready-Made Automations
 
-**New automation** opens a gallery of automations that are already built. Twenty-three ship with Tracearr, in four groups:
+**New automation** opens a gallery of automations that are already built. Twenty-four ship with Tracearr, in four groups:
 
 | Group            | What's in it                                                                                                                                                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Notifications    | Tell a destination something happened: a stream started or stopped, a stream is transcoding, a stream sat paused too long, media was added or upgraded, an account played from a new device, an account's trust score changed, a newsletter send failed |
 | Server health    | A server went down or came back, and the three update triggers                                                                                                                                                                                          |
 | Limits and rules | The six sharing-detection policies (too many streams, impossible travel, two places at once, many IPs in a window, blocked countries, inactive account), plus one for stopping 4K transcodes and one for download bursts                                |
-| Housekeeping     | Stop paused streams                                                                                                                                                                                                                                     |
+| Housekeeping     | Stop paused streams, and Stop streams left playing                                                                                                                                                                                                      |
 
 There's a search box over the cards. Each card shows the automation's sentence in plain words and whether it records **A violation** or **An alert**.
 
@@ -749,13 +769,14 @@ The rest of the review is the automation itself, in the same three parts the bin
 
 ### Codes That Won't Read
 
-| What Tracearr says                           | Usually means                                                         |
-| -------------------------------------------- | --------------------------------------------------------------------- |
-| That doesn't look like a Tracearr share code | It's missing the `tracearr1.` prefix, or it's something else entirely |
-| This code looks cut off                      | Chat apps break long codes across lines. Copy the whole thing again.  |
-| That's too big to be a Tracearr automation   | Codes are a few thousand characters at most                           |
-| This needs Tracearr 2.2.0 or newer           | The automation uses something your version doesn't have               |
-| That's a lot of codes in one minute          | The import endpoints allow 60 a minute                                |
+| What Tracearr says                           | Usually means                                                                                                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| That doesn't look like a Tracearr share code | It's missing the `tracearr1.` prefix, or it's something else entirely                                                                                                        |
+| This code looks cut off                      | Chat apps break long codes across lines. Copy the whole thing again.                                                                                                         |
+| That's too big to be a Tracearr automation   | Codes are a few thousand characters at most                                                                                                                                  |
+| This needs Tracearr 2.2.0 or newer           | The automation uses something your version doesn't have                                                                                                                      |
+| Tracearr couldn't read this one              | The code failed the server's checks. A code made on a newer Tracearr that uses a trigger or field this version doesn't know can end here instead of at the version row above |
+| That's a lot of codes in one minute          | The import endpoints allow 60 a minute                                                                                                                                       |
 
 The server is what decides: it rejects codes over 64 KB, refuses to decompress more than 1 MB out of one, and caps how deeply nested the JSON may be. The browser checks the length of what you pasted before sending it, which is a courtesy; the limit is the server's.
 
@@ -820,6 +841,10 @@ The rename and everything else on this page happen in one startup. Skipping a ve
 
 **`status` is gone from run payloads.** A run says what happened in `outcome`, which is `completed`, `stopped_by_condition` or `error`. Those three are the wire names behind Ran, No match and Failed, and they haven't changed.
 
+### 3.4.0: Media Added Waits for More Episodes
+
+**Media added automations now wait 2 minutes for more episodes of a show.** Automations saved before 3.4.0, and ones built from **New media added**, have no wait of their own and take the default, so a show's new episodes go out as one message per season once the show has been quiet for 2 minutes, and never more than 10 minutes after the first of them arrived. Change the wait on the trigger row, from 0 to 5 minutes; 0 sends at the end of each sync. Movies, music and upgrades are not held. See [Library](#library).
+
 ## Examples
 
 Here are some common automations to get you started.
@@ -854,6 +879,22 @@ Free up server resources by terminating streams that have been paused for too lo
   **Tip:** Pause automations are re-evaluated while a session stays paused, so the stream is
   terminated shortly after the threshold is crossed. You can also use Total Pause Duration to catch
   users who repeatedly pause and resume throughout a long session.
+</Callout>
+
+### Stop Streams Left Playing
+
+Stop a stream that has kept playing for hours, such as a TV left on after everyone fell asleep. The ready-made **Stop streams left playing** builds this for you.
+
+**Record it as:** An alert
+
+| Trigger                                                                            | Actions                                                                                                                              |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A viewer has played for 240 minutes without a break or a pause of a minute or more | Terminate Stream (message: "Your stream was stopped after playing for a long time without a break. Start it again to keep watching") |
+
+<Callout type="info">
+  **Tip:** A viewer who is still there starts the stream again, and the count begins from zero,
+  since Tracearr stopped the last one. With the switch on, one pause of a minute or more inside each
+  240 minutes keeps a viewer from ever being stopped.
 </Callout>
 
 ### Detect Account Sharing
