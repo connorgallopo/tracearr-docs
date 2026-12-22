@@ -108,7 +108,9 @@ Tracearr uses the Silo login an approval gives only to create its key, then logs
 
 <Callout type="info">
   Silo has no 1.0 release yet and its API still changes, so a Silo update can need a newer Tracearr.
-  A Silo server's version shows as its build id, and Tracearr doesn't check it for updates.
+  A Silo server's version shows as its build id, and Tracearr doesn't check it for updates. Tracearr
+  only shows posters that Silo serves from its own API, so a Silo server that keeps its artwork in
+  S3 or R2 shows no posters. The 3.3.0 release notes say the same of uploaded avatars.
 </Callout>
 
 #### Connecting Silo with an API key

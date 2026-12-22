@@ -69,9 +69,11 @@ Records may be skipped for these reasons:
 
 ### Plays that import without a title
 
-A play links to a library title by the Plex rating key Tautulli recorded for it. A title you deleted and added again, or fixed the match on, has a new key, so its old plays import with no link: they appear in history and in the play counts, but not in watched state, on the title's media page, or in request tracking.
+A play links to a library title by the Plex rating key Tautulli recorded for it, and only when the title now at that key matches the play. A title you deleted and added again, or fixed the match on, has a new key. After a Plex rebuild an old key can belong to a different title. In both cases the old plays import with no link: they appear in history and in the play counts, but not in watched state, on the title's media page, or in request tracking.
 
 **Link Imported Plex History** in Settings → Data → Jobs repairs them. For each unlinked play it asks Tautulli for the Plex guid it recorded at play time and links the play when exactly one title in your library carries that guid. Plays that match nothing or more than one title stay unlinked; Tracearr never guesses by name. The job also runs by itself after each Plex library sync for two weeks after an import, and it needs Tautulli reachable at the address saved in the import settings.
+
+Before 3.3.0 a reused key put plays under the wrong show or movie. **Repair Imported Plex Links** in Settings → Data → Jobs moves those back to their own title and unlinks any it can't place. It runs once by itself after updating. Where many of a server's imported plays look linked to the wrong title, it holds that server back and logs "Run Repair Imported Plex Links to repair them" instead. Running it from Jobs repairs that server too.
 
 **Remove Imported Duplicates**, in the same place, deletes an imported play only when a play Tracearr captured itself already records the same thing.
 
