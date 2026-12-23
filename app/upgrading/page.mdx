@@ -28,6 +28,13 @@ TimescaleDB and Redis are persisted in a volume, so your database and configurat
   differently from this release on, so going back to 3.2 needs that backup.
 </Callout>
 
+<Callout type="warning" title="3.4.0 on the supervised image: back up first">
+  [Take a backup](/configuration/backup) before upgrading to 3.4.0. The supervised image updates
+  TimescaleDB inside your database on its first start, so going back to 3.3 needs that backup. The
+  regular image doesn't touch your database's TimescaleDB unless you set
+  `TIMESCALEDB_AUTO_UPDATE=true`.
+</Callout>
+
 ## Authentication Changes
 
 1.5.0 replaced Tracearr's authentication system. The upgrade itself requires nothing from you: no new environment variables are needed, and database migrations run automatically when the new version starts. What changes:
