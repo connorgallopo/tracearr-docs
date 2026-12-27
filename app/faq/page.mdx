@@ -152,7 +152,7 @@ Yes, on Proxmox. The [community helper script](https://community-scripts.github.
 
 Anything else (bare metal, your own VM, a distro package) is on you. There is no written guide and we don't recommend it. The pieces are all in the repo if you want to work it out: [`docker/Dockerfile`](https://github.com/connorgallopo/Tracearr/blob/main/docker/Dockerfile) shows how the app is built with pnpm and started (`node apps/server/dist/index.js`; the root `package.json` requires Node 26.13.0 or newer), [`docker/docker-compose.dev.yml`](https://github.com/connorgallopo/Tracearr/blob/main/docker/docker-compose.dev.yml) shows the services it expects next to it, and [`docker/Dockerfile.supervised`](https://github.com/connorgallopo/Tracearr/blob/main/docker/Dockerfile.supervised) installs all three on one Debian image, which is as close to a manual install as the repo gets. The Proxmox script is worth reading for the same reason, since it puts the same stack onto a plain OS without containers.
 
-The database is where this gets hard. Tracearr needs PostgreSQL with the TimescaleDB and `timescaledb_toolkit` extensions loaded and `pg_trgm` available, plus Redis. A plain PostgreSQL install does not work: the migrations create hypertables, continuous aggregates, and compression and retention policies, and they fail on the first run without TimescaleDB. PostgreSQL also has to run with settings Tracearr depends on. Read them off the `command:` line in [`docker-compose.pg18.yml`](https://github.com/connorgallopo/Tracearr/blob/main/docker/examples/docker-compose.pg18.yml), in particular `max_locks_per_transaction=4096` and `max_connections=150`, along with 512MB of shared memory. Leave those at stock values and a large Tautulli import runs out of lock table space.
+The database is where this gets hard. Tracearr needs PostgreSQL with the TimescaleDB extension loaded and `pg_trgm` available, plus Redis. A plain PostgreSQL install does not work: the migrations create hypertables, continuous aggregates, and compression and retention policies, and they fail on the first run without TimescaleDB. PostgreSQL also has to run with settings Tracearr depends on. Read them off the `command:` line in [`docker-compose.pg18.yml`](https://github.com/connorgallopo/Tracearr/blob/main/docker/examples/docker-compose.pg18.yml), in particular `max_locks_per_transaction=4096` and `max_connections=150`, along with 512MB of shared memory. Leave those at stock values and a large Tautulli import runs out of lock table space.
 
 If you go that route, you are on your own. We can't help with problems that only show up outside the images and the Proxmox script.
 
@@ -244,6 +244,12 @@ This forces the container to use IPv4 only, which resolves the issue in most cas
 Plex pushes sessions to Tracearr instantly over SSE, and tofa and Silo over their own sockets. Jellyfin and Emby are polled on an interval by default, so their sessions can take a poll cycle to show up.
 
 Install the [Tracearr SSE plugin](/configuration/realtime) on your Jellyfin or Emby server for instant, push-based sessions. See the [Real-Time Updates](/configuration/realtime) guide for setup.
+
+---
+
+### The map has less detail than before
+
+From 3.5.0 on, the image contains a smaller world map, which makes every install and update a smaller download. The larger one is under **Settings** → **General** → **Behavior** → **Map detail**. An install that was set up with an earlier version downloads it once by itself, so look there if yours has not: the card shows the progress, or why the download failed. See [World Map](/configuration/environment#world-map).
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Backup & Restore
-description: Create, schedule, and restore database backups in Tracearr. Manual and automated backups via the web UI or CLI, with full restore and rollback support.
+description: Create, schedule, and restore database backups in Tracearr. Manual and automated backups via the web UI or CLI. Your current data stays until a restore has finished.
 ---
 
 import { Callout, Steps } from 'nextra/components';
@@ -58,10 +58,10 @@ You can also configure a **retention count** — the number of scheduled backups
 
 ## Restoring from a Backup
 
-<Callout type="error" title="Destructive Operation">
-  Restoring a backup replaces your entire database. All current data will be overwritten. A rollback
-  point is created automatically before the restore begins. If the restore fails, Tracearr will
-  attempt to roll back to this point.
+<Callout type="error" title="A restore replaces everything">
+  The backup replaces your whole Tracearr database, including accounts, settings and history. Your
+  current data stays in place until the restore has finished. If the restore fails or is cut off,
+  Tracearr goes back to it.
 </Callout>
 
 <Callout type="warning">
@@ -69,47 +69,118 @@ You can also configure a **retention count** — the number of scheduled backups
   allocated before starting a restore. For large databases, we recommend at least **4GB** of memory.
 </Callout>
 
-Click the **Restore** button next to any backup in the history table. Tracearr will:
+Both databases exist side by side until the restore has finished, so the disk that holds your database needs room for a second one the size of the backup's, plus 2 GB. Tracearr checks this first and refuses to start when there is not enough space.
+
+<Callout type="warning">
+  A backup can run any command on your database. Only restore backups you made yourself or trust.
+</Callout>
+
+Open the menu next to a backup in the history table and click **Restore**. The newest backup is at the top. Tracearr will:
 
 <Steps>
 
-{<h3>Create a restore point</h3>}
+{<h3>Check the backup</h3>}
 
-A backup of your current database is created as a rollback point before any changes are made. If this step fails, the restore is aborted and no changes are made.
+Tracearr checks that your database server can load this backup. If it cannot, nothing is changed and the page says why and what to do about it.
 
 {<h3>Shut down services</h3>}
 
-Tracearr enters maintenance mode and stops all background services (poller, SSE, queues, Redis subscribers).
+Tracearr enters maintenance mode and stops recording plays until it has started again.
 
 {<h3>Restore the database</h3>}
 
-The database is restored from the backup, Redis keys are purged (sessions, caches, locks, jobs), and Tailscale ephemeral state is cleaned up. If the restore fails at this step or any subsequent step, Tracearr will automatically attempt to roll back using the restore point from step 1.
+The backup is loaded into a second database next to the live one. Once it is complete, the two swap places.
 
 {<h3>Run migrations</h3>}
 
-Database migrations are applied to the restored data and all existing sessions are invalidated, requiring users to re-login.
+A backup from an older version is brought up to the version you run, and Redis is cleared.
 
 {<h3>Rebuild aggregates</h3>}
 
-TimescaleDB hypertables and continuous aggregates are rebuilt.
+TimescaleDB is set up on the restored data.
 
 {<h3>Restart services</h3>}
 
-The recovery loop detects healthy connections and re-initializes all services, transitioning back to normal operation. The restore point is removed after a successful restore.
+Tracearr starts on the restored data. The old database is dropped only after that start has finished.
 
 </Steps>
 
-The maintenance page shows live restore progress with phase indicators, and the page automatically reloads when the restore completes.
+The maintenance page shows which step is running and reloads by itself at the end.
+
+### After a restore
+
+What happens to sign-ins depends on where the backup was made. Tracearr can tell by the owner account in it.
+
+**On the install the backup came from**, a restore does not undo what you have closed since:
+
+- Passwords and the API key stay as they are now. Sign in with your current password.
+- A phone you removed, a browser you signed out and a pairing code that was used stay that way.
+- A phone or browser that was signed in when the backup was made and still is stays signed in. One that was added later has to sign in or pair again.
+
+Everything else about people comes from the backup. **Someone you blocked, deleted or made a lower role after the backup was made is back as before and can sign in again**, and a media server account you unlinked from yourself is linked again. Go through **Users** after a restore and repeat those changes.
+
+**On another install**, for example after a move, everything comes from the backup:
+
+- Sign in with the owner account and password of the install it was made on. The API key is that one's too.
+- Phones that were paired when the backup was made work again, with any secrets.
+- A browser that was signed in then is signed in again, if this install has the same secrets. With other secrets it has to sign in.
+- Tracearr cannot know what you closed on the old install after the backup was made. Look through **Settings → Mobile devices** and remove what should not be there.
+
+The owner then sees a notice at the top of the page. It says which backup was restored, and lists every notification destination and request service that needs its password or key again. It stays until you dismiss it.
+
+The old database is dropped after a restore, with two exceptions. It is kept when it also held schemas that are not Tracearr's, and when the backup turned out to hold fewer plays than it lists. The notice names it. If the notice says that plays are missing from the backup, keep that database: it can hold the missing plays. Do not drop it until they are back or you do not need them.
+
+Dropping it deletes everything that was in Tracearr before the restore, and anything else you kept in that database. Check first that **History** is complete and that nothing else uses it. On the standard Docker Compose setup:
+
+```bash
+docker exec tracearr-db psql -U tracearr -d tracearr -c 'DROP DATABASE "name_from_the_notice"'
+```
+
+### When a restore fails
+
+Your data is as it was before. The notice at the top of the page gives the reason, and the full error is in the server log. This also covers a container or a host that stops in the middle of a restore: the next start continues with the old data, or finishes the restore if the restored data was already in place.
+
+Tracearr 3.4.0 and older worked differently. They emptied the database first and kept a dump named `restore-point-*.dump` in the backup directory if they could not put the data back. Newer versions leave those files alone, and Settings → Backup lists them.
+
+### Backups made with 3.4.0 or older
+
+A backup made with Tracearr 3.4.0 or older can lack plays. It happens when TimescaleDB was compressing old data while the backup was being made, which is most likely right after a large import. The backup still lists the full number of plays, so a restore can usually tell. The notice then says how many plays are missing, and the database from before the restore is kept.
+
+If you see that notice and the install the backup came from still exists, do not remove that install. Update it to 3.5.0 or newer, make a new backup there and restore that one.
+
+Do the same for backups you keep for later: make a new one after you have updated. That is the only way to be sure that nothing is missing from it.
+
+### Which backups can be restored
+
+- The backup has to come from the same Tracearr version or an older one.
+- The database server has to run the same PostgreSQL version as the backup's or a newer one. A backup from the all-in-one image (PostgreSQL 15) restores in the standard Docker Compose setup (PostgreSQL 18). The other direction does not work.
+- The database image has to include the TimescaleDB version of the backup, or one that Tracearr knows to be compatible with it.
+
+If you use a `docker-compose.pg18.yml` from before August 2026, its database image is too old for backups from newer installs. Change the `image` line of the `timescale` service to:
+
+```yaml
+image: timescale/timescaledb-ha:pg18.4-ts2.29.1
+```
+
+Then start it again. Your data stays in its volume.
+
+```bash
+docker compose -f docker-compose.pg18.yml up -d
+```
+
+The Helm chart had the same old image until Tracearr 3.5.0. Upgrade the chart to get the new one. If you set `timescale.image.tag` yourself, change it to `pg18.4-ts2.29.1`.
+
+To move from the all-in-one image to Docker Compose, follow [Moving to Docker Compose](/getting-started/installation/supervised#moving-to-docker-compose).
 
 ### Destination Secrets and the Encryption Key
 
 A backup is a dump of the whole database, so notification destinations, newsletters, their send history and the email suppression list all travel with it.
 
-The configuration of each destination is stored encrypted, under `ENCRYPTION_KEY` when that is set and under a key derived from `JWT_SECRET` otherwise. Restore into an install whose secret differs from the one the backup was written under and those rows cannot be read. Every affected destination is flagged "Re-enter this destination's secret" in the list and is skipped until you do, so an SMTP password or a webhook URL has to be typed in again. Keep whichever secret applies alongside the backup file and none of that happens.
+The configuration of each destination and the API key of each request service are stored encrypted, under `ENCRYPTION_KEY` when that is set and under a key derived from `JWT_SECRET` otherwise. Restore into an install with a different secret and they cannot be read. The notice after the restore links to each one. A destination is marked "Re-enter this destination's secret" and is skipped until you do, so an SMTP password or a webhook URL has to be typed in again. Unsubscribe links in newsletters that were already sent are signed with the same secret, so with another one they stop working. Keep the secret together with the backup file and none of this happens.
 
 ### Superuser Requirement
 
-Restoring a backup requires the database user to have **superuser** privileges. This is needed for TimescaleDB's `timescaledb_pre_restore()` and `timescaledb_post_restore()` functions.
+Restoring a backup requires the database user to have **superuser** privileges. It creates a database, loads the backup into it and renames the two, and TimescaleDB's `timescaledb_pre_restore()` and `timescaledb_post_restore()` need it too. The user also has to be able to connect to the `postgres` or `template1` database on the same server.
 
 - The standard Docker Compose setup already configures the database user as superuser.
 - The **supervised** image grants superuser automatically.

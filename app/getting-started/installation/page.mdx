@@ -138,7 +138,7 @@ TimescaleDB makes this problem worse. Each hypertable chunk is stored as a separ
 
 Even if you stop the database first, it has to be a **clean** shutdown. If PostgreSQL is killed (OOM, Docker timeout, power loss), the data files are left in a crash state and require WAL replay to recover. A file-level backup of a dirty shutdown is not a valid backup.
 
-Tracearr has a [built-in Backup & Restore](/configuration/backup) system that handles all of this for you — creating consistent `pg_dump` snapshots, scheduling automatic backups, and restoring with full rollback support. You can create and download backups from the web UI, or use the CLI for automation:
+Tracearr has a [built-in Backup & Restore](/configuration/backup) system that handles all of this for you: creating consistent `pg_dump` snapshots, scheduling automatic backups, and restoring them. Your current data stays until a restore has finished. You can create and download backups from the web UI, or use the CLI for automation:
 
 ```bash
 # Create a backup via CLI

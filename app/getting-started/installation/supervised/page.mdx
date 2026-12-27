@@ -3,7 +3,7 @@ title: Supervised Installation (Unraid / Bare-Metal)
 description: Install Tracearr with the supervised all-in-one image. Bundles PostgreSQL, Redis, and Tracearr in a single container for Unraid and bare-metal hosts.
 ---
 
-import { Callout } from 'nextra/components';
+import { Callout, Steps } from 'nextra/components';
 
 # Supervised
 
@@ -46,26 +46,26 @@ Tracearr will be available at `http://localhost:3000`.
 
 ## How It Differs from Standard
 
-|                 | Standard (Docker Compose)        | Supervised                                             |
-| --------------- | -------------------------------- | ------------------------------------------------------ |
-| **Containers**  | 3 (Tracearr, TimescaleDB, Redis) | 1 (all bundled)                                        |
-| **PostgreSQL**  | 18 (TimescaleDB HA)              | 15 (TimescaleDB)                                       |
-| **Minimum RAM** | ~1GB                             | 3GB                                                    |
-| **Secrets**     | Manual (`.env` file)             | Auto-generated on first boot                           |
-| **Volumes**     | `timescale_data`, `redis_data`   | `tracearr_postgres`, `tracearr_redis`, `tracearr_data` |
+|                 | Standard (Docker Compose)                                             | Supervised                                                                 |
+| --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Containers**  | 3 (Tracearr, TimescaleDB, Redis)                                      | 1 (all bundled)                                                            |
+| **PostgreSQL**  | 18 (TimescaleDB HA)                                                   | 15 (TimescaleDB)                                                           |
+| **Minimum RAM** | ~1GB                                                                  | 3GB                                                                        |
+| **Secrets**     | Manual (`.env` file)                                                  | Auto-generated on first boot                                               |
+| **Volumes**     | `timescale_data`, `redis_data`, `tracearr_backups`, `tracearr_images` | `tracearr_postgres`, `tracearr_redis`, `tracearr_data`, `tracearr_backups` |
 
 <Callout type="error" title="Don't mix PostgreSQL versions">
   The supervised image runs PostgreSQL 15, while the standard compose uses PostgreSQL 18. The
   on-disk binary format is incompatible between major versions — **you cannot switch between these
-  setups and reuse the same data volumes**. If you try, PostgreSQL will refuse to start. Always back
-  up with `pg_dump` before switching.
+  setups and reuse the same data volumes**. If you try, PostgreSQL will refuse to start. To switch,
+  follow [Moving to Docker Compose](#moving-to-docker-compose).
 </Callout>
 
 ---
 
 ## Why Named Volumes Matter Here
 
-The supervised image runs three processes as three different system users — `postgres`, `redis`, and `tracearr` — each writing to its own data directory. On every startup, the entrypoint script runs `chown` and `chmod` across all three directories to ensure correct ownership before supervisord launches each process. PostgreSQL in particular requires `0700` permissions on its data directory and will refuse to start otherwise.
+The supervised image runs three processes as three different system users (`postgres`, `redis`, and `tracearr`), each writing to its own data directory. On every startup, the entrypoint script checks who owns each data directory and runs `chown` across one only when the owner is wrong. It also sets the PostgreSQL data directory to `0700` every time, because PostgreSQL refuses to start if other users can read it.
 
 The poster cache sits inside the `tracearr_data` volume, so it survives restarts and updates with no extra configuration.
 
@@ -93,7 +93,7 @@ Named volumes are backed by Docker's storage driver (typically ext4 or xfs), so 
 
 ## Backing Up Your Database
 
-Tracearr has a [built-in Backup & Restore](/configuration/backup) system that creates consistent database snapshots, supports scheduled backups with retention, and handles restoring with automatic rollback. You can manage everything from the web UI under **Settings → Backup**.
+Tracearr has a [built-in Backup & Restore](/configuration/backup) system that creates consistent database snapshots, supports scheduled backups with retention, and goes back to your current data if a restore fails. You can manage everything from the web UI under **Settings → Backup**.
 
 You can also create backups via the CLI:
 
@@ -110,6 +110,228 @@ docker cp tracearr:/data/backup ./tracearr-backups
 See [Backup & Restore](/configuration/backup) for full documentation.
 
 For an explanation of why named volumes are used and why copying raw database files isn't safe, see [Docker Volumes & Backups](/getting-started/installation#docker-volumes--backups) on the Docker Compose page.
+
+---
+
+## Moving to Docker Compose
+
+You can move to the standard [Docker Compose](/getting-started/installation) setup with a backup. History, users, automations and settings come along. The all-in-one container is kept until you remove it, so you can go back.
+
+**Before you start, the all-in-one image has to run Tracearr 3.5.0 or newer.** Backups made with 3.4.0 or older can lack plays, and the Backup page does not show it. The version is at the bottom of the menu on the left. A beta counts from 3.5.0-beta.2 on. If it is older, [update the image](/upgrading) first and only then make the backup below. A backup you made before the update does not count.
+
+The compose setup has to run the same version as the all-in-one image or a newer one.
+
+All commands are for a terminal on the Docker host, the machine that Tracearr runs on. From another computer, open one with `ssh your-user@your-server`. Unraid also has a terminal button (`>_`) at the top of its page. On a NAS you may have to turn SSH on in the settings first. Use the same terminal for all the steps. If Docker answers `permission denied`, as it can on a NAS, put `sudo` in front of every `docker`, also the one inside `$(...)`.
+
+<Callout type="warning">
+
+**On Unraid, do this first:**
+
+- Install a Docker Compose plugin from the **Apps** tab, for example **Compose Manager Plus**. It adds the `docker compose` command. `docker compose version` has to print a version before you go on.
+- Go to a folder on a pool or the array, for example `cd /mnt/user/appdata`. The folder the terminal opens in is kept in memory and is gone after a restart.
+- Check the free space with `df -h /var/lib/docker`. The compose setup keeps its database in Docker volumes, and with Unraid's default settings those are inside the Docker vDisk. You need about 3 GB for the images and three times the size of your database, which **Settings → Backup** shows. You can make the vDisk larger under **Settings → Docker** while Docker is stopped.
+
+</Callout>
+
+<Steps>
+
+{<h3>Rename the old container</h3>}
+
+```bash
+docker ps --format '{{.Names}}   {{.Image}}'
+```
+
+Look for the image with `supervised` in its tag. The container next to it is called `tracearr` with the example compose file and `tracearr-supervised` on Unraid. Put your name in place of `tracearr` here, and write it down in case you want to go back:
+
+```bash
+docker rename tracearr tracearr-old
+```
+
+It keeps running. From here on the commands are the same for everybody.
+
+{<h3>Make a new folder</h3>}
+
+```bash
+mkdir tracearr-compose
+cd tracearr-compose
+```
+
+Stay in this folder for all the steps, and keep it afterwards. Compose names its volumes after the folder, so do not use the one your all-in-one compose file is in.
+
+{<h3>Copy the settings</h3>}
+
+These commands write the settings of the old container into two files:
+
+```bash
+docker exec tracearr-old cat /proc/1/environ | tr '\0' '\n' | sed -nE "s/^(JWT_SECRET|COOKIE_SECRET|TZ|LOG_LEVEL|CORS_ORIGIN)=(.*)$/\1='\2'/p" > .env
+echo "PORT=$(docker port tracearr-old 3000/tcp | head -n 1 | sed -E 's/^(0\.0\.0\.0|\[::\])://')" >> .env
+docker exec tracearr-old cat /proc/1/environ | tr '\0' '\n' | sed -nE "s/^(ENCRYPTION_KEY|BETTER_AUTH_SECRET|OIDC_[A-Z_]+|TRUST_PROXY|BASE_PATH|CLAIM_CODE|GZIP_ENABLED|DNS_CACHE_MAX_TTL|IMAGE_CACHE_MIN_FREE_PERCENT|IMAGE_CACHE_MAX_MB|SHUTDOWN_GRACE_MS)=(.*)$/\1='\2'/p" > tracearr.env
+```
+
+Look at both:
+
+```bash
+cat .env
+cat tracearr.env
+```
+
+Where a step below tells you to change a file, `nano .env` opens it in the terminal. Ctrl+O and Enter save it, Ctrl+X closes it.
+
+| Settings                                                                                                     | Where they go                                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`, `COOKIE_SECRET`, `TZ`, `LOG_LEVEL`, `CORS_ORIGIN`, `PORT`                                      | `.env`. The compose file already reads them from there.                                              |
+| `OIDC_*`, `BASE_PATH`, `TRUST_PROXY`, `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and the other optional settings | `tracearr.env`. The compose file does not know them, so it needs two more lines, which follow below. |
+| `DATABASE_URL`, `REDIS_URL`, `REDIS_PREFIX`, `PG_MAX_MEMORY`, `BACKUP_DIR`, `IMAGE_CACHE_DIR`                | Nowhere. The compose setup has its own.                                                              |
+
+- `.env` has to have a `JWT_SECRET` and a `COOKIE_SECRET` line, both with a value. With the same secrets, notification destinations and request services keep working and nothing has to be entered again. With new ones, unsubscribe links in newsletters you already sent also stop working. Do not generate new ones.
+- `PORT` is the port you open Tracearr on. If nothing follows the equals sign, write the port you open Tracearr on today, for example `PORT=3000`. This is common on Unraid, where a container can have an address of its own. The new one uses the address of the server, so choose another port if something else on the server has that one. If you open Tracearr on more than one address or port, run `docker port tracearr-old` and choose the one you use. `PORT` belongs in `.env` only, never in `tracearr.env`. Inside the container it would change what the server listens on.
+- An address in front of the port, as in `PORT=127.0.0.1:3000`, means that Tracearr was only reachable at that address. Keep it, and the new container is not reachable from the rest of your network either, the page for the first account included.
+- `tracearr.env` is empty if you never set any of its settings. If you sign in with SSO, all of your `OIDC_` lines have to be in it.
+
+If a secret is missing, these commands print it. Add it to the file by hand, in the form `JWT_SECRET='value'`:
+
+```bash
+docker exec tracearr-old cat /data/tracearr/.jwt_secret       # JWT_SECRET, goes in .env
+docker exec tracearr-old cat /data/tracearr/.cookie_secret    # COOKIE_SECRET, goes in .env
+docker exec tracearr-old cat /data/tracearr/.encryption_key   # ENCRYPTION_KEY, goes in tracearr.env
+```
+
+Most installs have no `.encryption_key` file, and then need no `ENCRYPTION_KEY`. Keep the single quotes around every value, they protect characters such as `$`, `#` and spaces. If a value has a single quote in it, write `\'` for that one.
+
+{<h3>Create a backup and copy it out</h3>}
+
+```bash
+docker exec tracearr-old node apps/server/scripts/backup.ts
+docker cp tracearr-old:/data/backup/. ./tracearr-backups
+ls tracearr-backups
+```
+
+The first command prints the name of the file it made, `tracearr-backup-` with the date and time. That is the one to restore. You can ignore the `tmp` folder. Anything played between this backup and the end of the move is missing from the history afterwards.
+
+{<h3>Stop the old container</h3>}
+
+```bash
+docker stop tracearr-old
+docker update --restart=no tracearr-old
+```
+
+{<h3>Start the compose setup</h3>}
+
+```bash
+curl -O https://raw.githubusercontent.com/connorgallopo/Tracearr/main/docker/examples/docker-compose.pg18.yml
+```
+
+If `tracearr.env` is not empty, open the file with `nano docker-compose.pg18.yml` and add the two `env_file` lines below `container_name: tracearr`. The spaces in front of them matter:
+
+```yaml {5-6}
+services:
+  tracearr:
+    image: ghcr.io/connorgallopo/tracearr:latest
+    container_name: tracearr
+    env_file:
+      - tracearr.env
+    ports:
+```
+
+If the only line in `tracearr.env` is `ENCRYPTION_KEY`, you can also leave the file as it is. The passwords and keys of your destinations and request services then have to be entered again after the restore, and a notice lists them. Unsubscribe links in newsletters you already sent stop working for good.
+
+Then start it:
+
+```bash
+docker compose -f docker-compose.pg18.yml up -d
+```
+
+{<h3>Restore the backup</h3>}
+
+1. Open `http://your-server:3000`, with the port from `.env` in place of 3000 and your `BASE_PATH` behind it if you have one. `your-server` is the name or address of the server itself, on Unraid the one you open the Unraid page with. If the old container had an address of its own, that one no longer answers. If the page does not load, wait a few seconds and reload it. Tracearr asks you to set it up like a new install. Pick any media server.
+2. Create an account with the form: name, username, email address and password. Do not use the button that signs in with Plex or tofa. Click **Skip** when it asks you to connect the server. The restore replaces this account, so anything you can remember for a few minutes will do.
+3. Copy the backup into the new container, in the same terminal as before:
+
+   ```bash
+   NEWEST=$(ls tracearr-backups | grep '\.zip$' | tail -n 1)
+   echo "$NEWEST"
+   docker cp "tracearr-backups/$NEWEST" tracearr:/data/backup/
+   ```
+
+   This works for every install. If the zip file is on the computer you have the browser open on, you can also click **Upload Backup** under **Settings → Backup** and pick it there, up to 500 MB. Do one of the two.
+
+4. Go to **Settings → Backup** and reload the page. The newest backup is at the top, and it should be a few minutes old.
+5. Open the menu next to it, click **Restore**, tick the box and click **Start Restore**.
+6. Wait until the page has reloaded, then sign in the way you did before the move, if it asks you to.
+
+If the restore is refused, the page says why and what to change. Nothing has happened yet, so you can fix that and try again. If it fails later, sign in with the account you just created. The notice at the top gives the reason. In both cases your old container still has everything, and [Going back](#going-back) starts it again.
+
+If you only use SSO and cannot sign in after the restore, check the `OIDC_` lines, and open Tracearr at the address your provider knows. You can also [turn password sign-in back on](/configuration/recovery#enable-local-login) and [set a password](/configuration/recovery#reset-password) from the terminal.
+
+{<h3>Check the result</h3>}
+
+- Read the notice at the top first. If it says that plays are missing from the backup, **do not remove the old container**, it has the only full copy of your history. [Go back](#going-back), [update the old container](/upgrading) to 3.5.0 or newer, make a new backup, and [try the move again](#trying-again) with that one.
+- The notice says the backup was restored and lists nothing that needs its password or key again.
+- **History** goes back as far as before, and the newest play is the last one from before the backup.
+- **Settings → Connections** lists every media server, and no red bar at the top of the page says that one cannot be reached. A server you reached as `localhost` or `127.0.0.1` needs the address of your host instead, and one you reached by container name has to be on the same Docker network as the new `tracearr` container.
+- Something you play now shows up on the Dashboard and, once you stop it, in **History**.
+- **Settings → Destinations**: send a test to one of them.
+- Bookmarks and the mobile app have to use the new address, if it changed.
+- A reverse proxy that found the old container by its name or its own address has to point at the new one.
+
+{<h3>Remove the old container</h3>}
+
+This deletes the old install for good: its history, users and settings up to the move, and with them the way back. Only do it when all of this is true:
+
+- The restore in the new setup finished, and the notice after it did not say that plays are missing.
+- **History** in the new setup is complete.
+- You are happy with the new setup.
+
+First list where the old container kept its data:
+
+```bash
+docker inspect -f '{{range .Mounts}}{{println .Type .Name .Source .Destination}}{{end}}' tracearr-old
+```
+
+Each line ends with the folder inside the container. Only the data behind these three is no longer needed:
+
+- `/data/postgres`
+- `/data/redis`
+- `/data/tracearr`
+
+Leave the one that ends in `/data/backup` alone. It has your backups.
+
+Remove the container. After this, [Going back](#going-back) no longer works:
+
+```bash
+docker rm tracearr-old
+```
+
+Then remove the data behind those three, one at a time. It cannot be brought back. For a line that starts with `volume`, use the name that comes after it:
+
+```bash
+docker volume rm <name>
+```
+
+For a line that starts with `bind`, the data is in the folder on your host that comes after it. Delete that folder and not the one above it: on Unraid the backups are next to the other three, in `appdata/tracearr/backup`.
+
+</Steps>
+
+### Going back
+
+Until you remove `tracearr-old`, this brings the all-in-one container back with the data it had when you stopped it. Run it in the `tracearr-compose` folder, with the name you wrote down in place of `tracearr` in the last three commands:
+
+```bash
+docker compose -f docker-compose.pg18.yml down
+docker rename tracearr-old tracearr
+docker update --restart=unless-stopped tracearr
+docker start tracearr
+```
+
+Plays recorded by the new setup are not in the old container. They stay in the volumes of the compose setup.
+
+### Trying again
+
+Follow the steps from the first one again, with three differences:
+
+- The folder is already there, so only go into it.
+- If you download `docker-compose.pg18.yml` again, the `env_file` lines are gone. Add them again.
+- The compose setup still has the data of the first try, so you get its sign-in page and not the setup. Sign in as you did before the move, or with the account you created if that restore failed. Then copy or upload the new backup and restore it. The list then has two backups, and the new one is at the top. The restore replaces everything the compose setup has recorded since the first try.
 
 ---
 

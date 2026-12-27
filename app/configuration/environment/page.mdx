@@ -43,6 +43,7 @@ Tracearr uses environment variables for core configuration.
 | `IMAGE_CACHE_DIR`              | Where the poster cache is written                                                                                                            | `/data/tracearr/image-cache` |
 | `IMAGE_CACHE_MIN_FREE_PERCENT` | Free disk the poster cache leaves on its volume, in percent                                                                                  | `10`                         |
 | `IMAGE_CACHE_MAX_MB`           | Hard ceiling on the poster cache size in MB                                                                                                  | none                         |
+| `MAP_BASEMAP_PATH`             | A PMTiles map file of your own, used instead of the [world map](#world-map) in the image                                                     | none                         |
 | `BACKUP_DIR`                   | Directory for storing database backups                                                                                                       | `/data/backup`               |
 | `ENCRYPTION_KEY`               | Key for destination secrets and email link signatures                                                                                        | derived from `JWT_SECRET`    |
 
@@ -264,6 +265,32 @@ A named volume needs none of this, because Docker creates it with the ownership 
 When a write is refused, 2.8.0 and later log `[ImageProxy] Cannot write to the poster cache at ...`
 once, with the error code and the UID the server runs as. Posters still load, but each one is
 fetched from the media server on every request until the directory is writable.
+
+## World Map
+
+The image contains a world map, so the map needs no internet access. **Settings** → **General** →
+**Behavior** → **Map detail** has a second one, Full, that names more towns and roads when you zoom
+in.
+
+|          | Size   | Where it comes from                                                       |
+| -------- | ------ | ------------------------------------------------------------------------- |
+| Standard | 182 MB | In the image                                                              |
+| Full     | 540 MB | Downloaded from Tracearr's GitHub releases into `IMAGE_CACHE_DIR/basemap` |
+
+From 3.5.0 on, new installs start on Standard. An install that was set up with an earlier version
+starts on Full, because that is the map its image used to contain, and downloads it once in the
+background. Restoring a backup made with an earlier version does the same.
+
+The download needs room for the file plus 1 GB, and continues where it stopped after a restart. When
+it fails, Standard stays in use, the card says why, and Tracearr tries again after 5 minutes, then
+with longer waits up to once a day. By itself it never downloads more than three times the size of
+the file in 24 hours. Choosing Standard deletes the file. Without a volume at
+`IMAGE_CACHE_DIR` the full map is gone when the container is recreated, and Tracearr then waits for
+you to press **Retry** instead of downloading it at every start.
+
+`MAP_BASEMAP_PATH` points the map at a [PMTiles](https://docs.protomaps.com/pmtiles/) file of your
+own, for example a deeper extract of the Protomaps basemap. It wins over both maps, and nothing is
+downloaded. When the file is missing, the choice in Settings applies again.
 
 ## Backup Directory
 

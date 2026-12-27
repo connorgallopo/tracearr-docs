@@ -101,7 +101,7 @@ secrets:
   dbPassword: 'your-database-password'
 ```
 
-Your database must have the `timescaledb`, `timescaledb_toolkit`, and `pg_trgm` extensions enabled.
+Your database must have the `timescaledb` and `pg_trgm` extensions enabled.
 
 ---
 
@@ -175,7 +175,7 @@ Setting `secrets.jwtSecret` and `secrets.cookieSecret` explicitly also works, bu
 | Value                               | Default           | Description                  |
 | ----------------------------------- | ----------------- | ---------------------------- |
 | `timescale.enabled`                 | `true`            | Deploy bundled TimescaleDB   |
-| `timescale.image.tag`               | `pg18.1-ts2.25.0` | Pinned TimescaleDB HA image  |
+| `timescale.image.tag`               | `pg18.4-ts2.29.1` | Pinned TimescaleDB HA image  |
 | `timescale.persistence.size`        | `50Gi`            | Database volume size         |
 | `timescale.resources.limits.memory` | `4Gi`             | DB memory limit              |
 | `timescale.shmSize`                 | `512Mi`           | Shared memory for PostgreSQL |
