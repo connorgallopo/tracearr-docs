@@ -11,6 +11,12 @@ Tracearr can import your existing watch history from **Tautulli** (for Plex), th
 
 Access the import feature at **Settings** → **Import**. The same choices appear as the last step of first-run setup and of **Add Server**, once the server is connected.
 
+<Callout type="info" title="Imports are for older history">
+  A Tautulli, Playback Reporting or Jellystat import brings in plays from before you added the
+  server to Tracearr. It is not a sync. Plays that started after that are skipped, including any
+  from a time Tracearr was down, because these tools record less about a play than Tracearr does.
+</Callout>
+
 <Callout type="info" title="A new server's first sync">
   Tracearr matches imported sessions to users and library items it has synced from the server. An
   import started while a server's first library sync is still queued or running shows "Queued.
@@ -197,7 +203,7 @@ Tracearr queries the plugin's admin SQL endpoint with that server's existing con
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Server Timezone**            | The timezone of the machine running Jellyfin or Emby. Defaults to your browser's timezone, which is often not the same machine.                                                                                                                                                        |
 | **Enrich with media metadata** | Fetches season/episode numbers, year, artwork, and runtime from your server. _(Recommended)_                                                                                                                                                                                           |
-| **Import the full date range** | By default, rows whose timestamps fall inside the range Tracearr already tracks for this server are skipped as overlapping. Enable this to re-scan the entire plugin history regardless of overlap, for a Tracearr history that has gaps. Duplicate rows are still skipped either way. |
+| **Import full history**        | By default, the import stops at the earliest play Tracearr already has for this server, for example from a Jellystat import. Enable this to import everything from before the server was added. Rows that started after that are never imported, and duplicate rows are still skipped. |
 
 <Callout type="warning" title="Timezone matters">
   The plugin stores every timestamp in the media server host's local time, with no timezone marker
@@ -223,8 +229,8 @@ Records may be skipped for these reasons:
 
 - **User not found**: The Jellyfin/Emby user doesn't exist in Tracearr. Sync your server first to add all users.
 - **Duplicate record**: The row was already imported, either directly or through a prior Jellystat import of the same plugin data.
-- **Overlapping record**: The row's timestamp falls inside a date range Tracearr already has for this server. Enable **Import the full date range** to import it anyway.
-- **Started after the server was added**: Rows that started after you added this server to Tracearr are skipped, even with **Import the full date range** on. Tracearr has been capturing sessions since then.
+- **Overlapping record**: The row started after the earliest play Tracearr already has for this server. If it's from before the server was added, enable **Import full history** to include it.
+- **Started after the server was added**: Rows that started after you added this server to Tracearr are skipped, even with **Import full history** on and even if Tracearr was down when they played. The import summary counts them as overlapping tracked history.
 - **Play time past the runtime**: With **Enrich with media metadata** on, a row recorded as running more than 60 seconds past the media runtime is skipped and counted in the import summary.
 
 <Callout type="info" title="Emby records more than Jellyfin">
@@ -238,7 +244,7 @@ Pause time is stored as the plugin recorded it. A stream that sat paused for day
 
 ### Falling Back to Jellystat
 
-If the plugin has already been removed from your server, or you'd rather not reinstall it, Jellystat can still bridge the gap. Use this path only for history the direct import cannot reach: a Jellystat backup import that covers the same plays as an earlier direct import will insert them again, because the Jellystat importer checks only its own record IDs.
+If the plugin has already been removed from your server, or you'd rather not reinstall it, Jellystat can still supply the plays from before you added the server. Use this path only for history the direct import cannot reach: a Jellystat backup import that covers the same plays as an earlier direct import will insert them again, because the Jellystat importer checks only its own record IDs.
 
 1. **Install Jellystat** temporarily alongside your Jellyfin or Emby server
 2. **Import your Playback Reporting data into Jellystat**: in Jellystat, go to **Settings**, then **Task** → **Complete Sync with Jellyfin**, then **Task** → **Import Playback Reporting Plugin Data**
@@ -304,6 +310,5 @@ See the [FAQ](/faq) for more details on these jobs.
 You can run imports multiple times safely:
 
 - **Duplicate detection** — Sessions already in Tracearr are automatically skipped
-- **Incremental updates** — Only new sessions since the last import are added
 - **Stream details update** — Use the "Update existing records" option (Jellystat) to backfill codec/bitrate data on previously imported sessions
-- **Playback Reporting overlap guard** — Rows whose timestamps fall inside the range Tracearr already tracks for a server are skipped as overlapping, on top of duplicate detection. Rows that already arrived through a prior Jellystat import of the same plugin data are caught by duplicate detection instead. Enable **Import the full date range** to re-scan a server's entire plugin history; duplicate detection still keeps any row from landing twice.
+- **Playback Reporting overlap guard** — Rows whose timestamps fall inside the range Tracearr already tracks for a server are skipped as overlapping, on top of duplicate detection. Rows that already arrived through a prior Jellystat import of the same plugin data are caught by duplicate detection instead. Enable **Import full history** to read everything from before the server was added; duplicate detection still keeps any row from landing twice.
