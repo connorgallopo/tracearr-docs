@@ -61,6 +61,12 @@ If the server log shows `disconnected on buffer overflow`, your client is readin
 
 Disconnects without overflow log lines are network-path issues: see the reverse proxy section above, and check for anything between client and server that recycles long-lived connections.
 
+## The Server Takes 30 Seconds to Stop or Restart
+
+Plugin 0.6.1 and older kept their streams open during shutdown, so Jellyfin and Emby waited 30 seconds for them before stopping. Docker usually gives up sooner and kills the container, which shows up as exit code 137. Update the plugin to 0.7.0, which closes its streams as soon as the server starts to stop. The restart that installs the update is still slow, because the old version is running until then.
+
+If the Emby log says `Emby's shutdown signal was not found`, your Emby version has changed something the plugin relies on and the wait is back. Events still work. [Open an issue](https://github.com/Tracearr/Media-Server-SSE/issues) with your Emby version.
+
 ## Tracearr Doesn't Show the Real-Time Badge
 
 - Tracearr detects the plugin automatically, but only on a server it's already connected to; check the server card in **Settings** → **Servers**.

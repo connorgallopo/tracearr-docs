@@ -59,14 +59,16 @@ Scrobbling scripts, Home Assistant automations, dashboards, a `curl` in a termin
 
 ## Events at a Glance
 
-| Category        | Events                                                    |
-| --------------- | --------------------------------------------------------- |
-| Playback        | `playing`, `progress`, `paused`, `stopped`                |
-| Sessions        | `session.start`, `session.end`                            |
-| Library         | `library.item.added`, `library.item.removed`              |
-| Scheduled tasks | `task.started`, `task.progress`, `task.completed`         |
-| Server          | `server.stats`                                            |
-| Stream          | `hello` (on connect), `ping` (keepalive every 30 seconds) |
+| Category        | Events                                                                            |
+| --------------- | --------------------------------------------------------------------------------- |
+| Playback        | `playing`, `progress`, `paused`, `stopped`                                        |
+| Sessions        | `session.start`, `session.end`                                                    |
+| Users           | `user.login`, `user.login.failed`, `user.created`, `user.updated`, `user.deleted` |
+| Library         | `library.item.added`, `library.item.removed`                                      |
+| Downloads       | `library.item.downloaded`, `download.transcoded` (Jellyfin only)                  |
+| Scheduled tasks | `task.started`, `task.progress`, `task.completed`                                 |
+| Server          | `server.stats`                                                                    |
+| Stream          | `hello` (on connect), `ping` (keepalive every 30 seconds)                         |
 
 ## Requirements
 
