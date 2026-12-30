@@ -129,14 +129,23 @@ Here are all the fields you can use in conditions, grouped by category.
   incompatible choices once you add either kind.
 </Callout>
 
+##### Unique Devices
+
+Concurrent Streams, Active Session Distance and Travel Speed each have a **Unique devices** toggle, on by default. While it's on, sessions from the same device aren't counted against each other or compared with each other. A phone that switches between Wi-Fi and mobile data changes IP address and often location, but it's still one device, so it doesn't match.
+
+Moving from a TV to a phone is two devices, and the toggle doesn't cover that. If one person keeps setting off an automation that way, add one of these conditions:
+
+- **Device Type not equals Mobile** ignores sessions that start on a phone. Going from the phone to the TV can still match, because the condition checks the session that triggered the automation.
+- **User is not one of** leaves that person out of the automation completely.
+
 ##### Concurrent Streams Options
 
-The Concurrent Streams field has two modifier checkboxes:
+Concurrent Streams has two more options:
 
-| Option              | Default | Description                                                                                                                                                        |
-| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Exclude same device | On      | Don't double-count if the same device appears multiple times. Usually leave this enabled.                                                                          |
-| Unique IPs          | Off     | Only count sessions from different IP addresses. Enable this to detect account sharing while allowing same-household usage (multiple devices on the same network). |
+| Option       | Default          | Description                                                                                                                                                        |
+| ------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unique IPs   | Off              | Only count sessions from different IP addresses. Enable this to detect account sharing while allowing same-household usage (multiple devices on the same network). |
+| Device types | All device types | Only count sessions from the device types you pick.                                                                                                                |
 
 For example, if a user has 3 active sessions — 2 from the same home IP and 1 from a mobile network:
 
@@ -1039,6 +1048,7 @@ The public API is the one third-party integrations use, and its violation respon
 - **Add more conditions** — Narrow it down with additional condition groups
 - **Increase an action's cooldown** — The Send Notification and Terminate Stream actions have their own cooldowns
 - **Exclude local network** — Add "Is Local Network is No" to ignore activity from your home network
+- **Same person on two networks** — Check that [Unique devices](#unique-devices) is on, and see that section for TV to phone
 
 ### Country detection seems wrong
 
