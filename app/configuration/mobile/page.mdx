@@ -110,15 +110,15 @@ A new install comes with automations for new devices, server down and server up.
 
 Each event has its own switch:
 
-| Event                   | Description                     |
-| ----------------------- | ------------------------------- |
-| **Violation Detected**  | A rule was triggered            |
-| **Stream Started**      | Someone started watching        |
-| **Stream Stopped**      | Playback ended                  |
-| **New Device**          | New device detected for a user  |
-| **Trust Score Changed** | User's trust score changed      |
-| **Server Down**         | Media server became unreachable |
-| **Server Up**           | Media server is back online     |
+| Event                   | Description                                           |
+| ----------------------- | ----------------------------------------------------- |
+| **Violation Detected**  | A rule was triggered                                  |
+| **Stream Started**      | Someone started watching                              |
+| **Stream Stopped**      | Playback ended                                        |
+| **New Device**          | New device detected for a user                        |
+| **Trust Score Changed** | User's trust score changed                            |
+| **Server Down**         | Media server became unreachable                       |
+| **Server Up**           | Media server is back online, and how long it was down |
 
 Under each switch the app says what sends that event: "Sent by 2 automations", "Every violation is sent to Mobile push", or "No automation sends this to Mobile push". A switch only filters what the server already sends, so turning on an event that nothing sends has no effect.
 

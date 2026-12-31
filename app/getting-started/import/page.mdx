@@ -1,13 +1,13 @@
 ---
 title: Import Watch History - Tautulli & Playback Reporting
-description: Import your existing watch history into Tracearr from Tautulli, the Playback Reporting plugin, Jellystat, or tofa's and Silo's own history. Step-by-step guide for migrating Plex, Jellyfin, Emby, tofa and Silo session data.
+description: Import your existing watch history into Tracearr from Tautulli, the Playback Reporting plugin, Jellystat 1 or 2, or tofa's and Silo's own history. Step-by-step guide for migrating Plex, Jellyfin, Emby, tofa and Silo session data.
 ---
 
 import { Callout } from 'nextra/components';
 
 # Import Watch History
 
-Tracearr can import your existing watch history from **Tautulli** (for Plex), the **Playback Reporting plugin** or **Jellystat** (both for Jellyfin/Emby), and from the history a **tofa** or **Silo** server keeps itself. This lets you keep your historical data when migrating to Tracearr.
+Tracearr can import your existing watch history from **Tautulli** (for Plex), the **Playback Reporting plugin** or **Jellystat** 1 or 2 (both for Jellyfin/Emby), and from the history a **tofa** or **Silo** server keeps itself. This lets you keep your historical data when migrating to Tracearr.
 
 Access the import feature at **Settings** → **Import**. The same choices appear as the last step of first-run setup and of **Add Server**, once the server is connected.
 
@@ -21,7 +21,7 @@ Access the import feature at **Settings** → **Import**. The same choices appea
   Tracearr matches imported sessions to users and library items it has synced from the server. An
   import started while a server's first library sync is still queued or running shows "Queued.
   Starts on its own when the first library sync finishes" and waits for it; you can leave the page.
-  After 24 hours it starts anyway. Sessions for users that don't exist in Tracearr are skipped.
+  After 24 hours it starts anyway.
 </Callout>
 
 ## When an import fails
@@ -49,6 +49,8 @@ Once connected, you'll see import options:
 | **Overwrite friendly names**     | Replace existing user nicknames with names from Tautulli                                                                                      |
 | **Include detailed stream data** | Fetch codec, bitrate, and resolution data for each session. Enables bandwidth/quality stats but significantly increases import time. _(Beta)_ |
 
+If Tautulli doesn't report the target server as its own, the page also shows **This is the same server from before a move or reinstall**. See [A server you moved or reinstalled](#a-server-you-moved-or-reinstalled).
+
 ### Step 3: Start Import
 
 Click **Start Import** to begin. You'll see real-time progress showing:
@@ -68,7 +70,7 @@ Click **Start Import** to begin. You'll see real-time progress showing:
 
 Records may be skipped for these reasons:
 
-- **User not found**: The Plex user doesn't exist in Tracearr. Sync your server first.
+- **User not found**: Tautulli filed the play under its Local user, which is no Plex account. When Tautulli doesn't report the target server as its own, plays by [people who left the server](#people-who-left-the-server) are skipped too.
 - **Duplicate session**: The session was already imported in a previous run.
 - **In-progress session**: Active or incomplete sessions without a reference ID are skipped.
 - **Started after the server was added**: Plays that started after you added this server to Tracearr are skipped. Tracearr has been capturing sessions since then.
@@ -85,9 +87,31 @@ Before 3.3.0 a reused key put plays under the wrong show or movie. **Repair Impo
 
 ## Import from Jellystat
 
-Jellystat import uses a backup file that you export from Jellystat. Jellystat 1.1.12 writes a `.jsonl` file and earlier releases write `.json`. Tracearr accepts both.
+Jellystat import uses a backup file that you export from Jellystat. Tracearr reads backups from both versions:
+
+- **Jellystat 1**: a `.jsonl` file from 1.1.12, a `.json` file from earlier releases
+- **Jellystat 2**: a `.bac` file
+
+### Which File to Use
+
+If you have one backup, use that one. If you went from Jellystat 1 to Jellystat 2 and still have a version 1 backup, import the version 1 file first and the `.bac` after it. The version 1 file says more about each play, and the `.bac` adds what was played since. A play that is in both comes in once.
+
+A Jellystat 2 backup does not have:
+
+- **The app version** of a play.
+- **Subtitle details**, and which language a track is in.
+- **The library tables.** Without them Tracearr can't tell when Jellystat moved a play onto a different title. The import message says how many plays it could not check.
+
+Keep your files after the import. Tracearr deletes its own copy when the import is done, and you need the file to import again.
 
 ### Step 1: Export from Jellystat
+
+#### Jellystat 2
+
+1. In **Settings** → **Tasks**, run the **Backup** task
+2. In **Settings** → **Backups**, download the `.bac` file
+
+#### Jellystat 1
 
 1. In Jellystat, go to **Settings** → **Backup**
 2. Under **Options**, keep every table selected. Selected tables appear in purple, deselected tables in red
@@ -103,7 +127,7 @@ Jellystat import uses a backup file that you export from Jellystat. Jellystat 1.
 6. On the far right of your new backup, click **Actions** → **Download** to save the file
 
 <Callout type="warning" title="Tables Tracearr reads">
-Tracearr reads four tables. A backup without one of them imports with fewer plays linked.
+Tracearr reads four tables of a Jellystat 1 backup. A backup without one of them imports with fewer plays linked.
 
 - **Activity**: the plays.
 - **Episodes**: links an episode play to the episode. Without it, episode plays import unlinked. Importing the same backup again with the table included links them.
@@ -116,8 +140,17 @@ Tracearr reads four tables. A backup without one of them imports with fewer play
 
 1. In Tracearr, go to **Settings** → **Import**
 2. Select your **Target Server** (Jellyfin or Emby)
-3. Drag and drop your downloaded backup file (`.json` or `.jsonl`), or click to select it
-4. Configure import options:
+3. Drag and drop your downloaded backup file (`.json`, `.jsonl` or `.bac`, up to 500 MB), or click to select it. It uploads right away
+4. Check what is in the file. The page shows which version made it, the number of plays, and the first and last play. Where they apply it also shows:
+   - **Plays from the Playback Reporting plugin**
+   - **Left out, already recorded by Tracearr**: plays from after you added the server
+   - **Matched by username**: people matched after [a move or reinstall](#a-server-you-moved-or-reinstalled)
+   - **No longer on the server**: people who get a [removed account](#people-who-left-the-server), and how many plays are theirs
+5. Pick the import options from the table below
+
+Nothing is imported until you click **Start Import**. The numbers describe the file, so plays an earlier import brought in are counted here and skipped later. An upload you never start is deleted after about an hour, or when you upload another file.
+
+If a Jellystat 2 file holds more than one server, or none with the ID of your target server, the page lists its servers for you to choose from. It may also ask whether the backup is from before [a move or reinstall](#a-server-you-moved-or-reinstalled). A Streamystats export can't be imported.
 
 <Callout type="warning" title="Large File Uploads">
   For large backup files, it's recommended to access Tracearr directly via local IP or through a
@@ -144,25 +177,22 @@ Click **Start Import** to begin. Progress shows:
 
 Records may be skipped for these reasons:
 
-- **User not found**: The Jellyfin/Emby user doesn't exist in Tracearr. Sync your server first.
+- **Same username, other account ID**: Somebody in the backup has the username of an account on the server, but another account ID. See [A server you moved or reinstalled](#a-server-you-moved-or-reinstalled).
+- **User not found**: The backup has no name for the user, or Tracearr could not save that account when it synced the server's users.
 - **Duplicate session**: The session was already imported in a previous run.
+- **Recorded by both Jellystat and the plugin**: A play that Jellystat and the Playback Reporting plugin both have comes in once. The plugin's times can be off by its time zone, so a play of the same title by the same person within 27 hours counts as the same one. If you watch a title again within that time and only the plugin saw it, the second play is left out of a Jellystat 2 import.
 - **Started after the server was added**: Plays that started after you added this server to Tracearr are skipped. Tracearr has been capturing sessions since then.
-- **Play time past the runtime**: With **Enrich with media metadata** on, a play recorded as running more than 60 seconds past the media runtime is skipped and counted in the import summary.
+- **Play time past the runtime**: With **Enrich with media metadata** on, or in a Jellystat 2 backup, a play recorded as running more than 60 seconds past the media runtime is skipped and counted in the import summary.
 - **Theme music and trailers**: With enrichment on, plays of theme songs, theme videos and trailers are filtered out.
-
-<Callout type="info">
-  If many records are skipped due to "user not found", ensure you've synced your server recently in
-  **Settings → Servers**.
-</Callout>
 
 <Callout type="info" title="What Jellystat records">
 Jellystat records how long a play ran, not where it stopped, so these plays show no playback position.
 
-With **Enrich with media metadata** on, a play counts as watched when its play time reaches your watched threshold of the media runtime. The thresholds are in **Settings** → **Data & API** → **API** and default to 85%. Without enrichment there is no runtime, so no Jellystat play counts as watched.
+With **Enrich with media metadata** on, a play counts as watched when its play time reaches your watched threshold of the media runtime. The thresholds are in **Settings** → **Data & API** → **API** and default to 85%. A Jellystat 2 backup has the runtime of most plays itself. A Jellystat 1 backup has none, so without enrichment none of its plays count as watched.
 
 A stream that hung while playing but stayed under the runtime imports as recorded.
 
-When a sync no longer finds an item in Jellyfin, Jellystat moves its plays onto another item with the same name. Tracearr leaves such a play unlinked when the backup shows the two are different titles. It cannot check once the original has been purged in Jellystat.
+When a sync no longer finds an item in Jellyfin, Jellystat moves its plays onto another item with the same name. Tracearr leaves such a play unlinked when the backup shows the two are different titles. It cannot check once the original has been purged in Jellystat, or with a Jellystat 2 backup.
 
 </Callout>
 
@@ -199,11 +229,11 @@ Tracearr queries the plugin's admin SQL endpoint with that server's existing con
 
 ### Step 2: Configure Import
 
-| Option                         | Description                                                                                                                                                                                                                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server Timezone**            | The timezone of the machine running Jellyfin or Emby. Defaults to your browser's timezone, which is often not the same machine.                                                                                                                                                        |
-| **Enrich with media metadata** | Fetches season/episode numbers, year, artwork, and runtime from your server. _(Recommended)_                                                                                                                                                                                           |
-| **Import full history**        | By default, the import stops at the earliest play Tracearr already has for this server, for example from a Jellystat import. Enable this to import everything from before the server was added. Rows that started after that are never imported, and duplicate rows are still skipped. |
+| Option                         | Description                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Server Timezone**            | The timezone of the machine running Jellyfin or Emby. Defaults to your browser's timezone, which is often not the same machine.                                                                                                                                                              |
+| **Enrich with media metadata** | Fetches season/episode numbers, year, artwork, and runtime from your server. _(Recommended)_                                                                                                                                                                                                 |
+| **Import full history**        | By default, the import stops at the earliest play Tracearr already has for this server, for example from a Jellystat import. Enable this to import everything from before the server was added. Rows that started after that are never imported, and rows imported before are still skipped. |
 
 <Callout type="warning" title="Timezone matters">
   The plugin stores every timestamp in the media server host's local time, with no timezone marker
@@ -227,8 +257,9 @@ Re-running the import is safe. Once a server's history is in Tracearr, later run
 
 Records may be skipped for these reasons:
 
-- **User not found**: The Jellyfin/Emby user doesn't exist in Tracearr. Sync your server first to add all users.
+- **User not found**: The user is no longer on the server. The plugin stores no usernames, so Tracearr can't add an account for them. If you have a Jellystat backup, import it first: the plugin's older plays by the [accounts it adds](#people-who-left-the-server) are then kept.
 - **Duplicate record**: The row was already imported, either directly or through a prior Jellystat import of the same plugin data.
+- **Already brought in by a Jellystat backup**: The backup has the play as recorded by Jellystat itself, or from before the server was reinstalled. The plugin's times can be off by its time zone, so a play of the same title by the same person within 27 hours counts as the same one. Each play from the backup accounts for one row, so a second viewing that only the plugin saw still comes in.
 - **Overlapping record**: The row started after the earliest play Tracearr already has for this server. If it's from before the server was added, enable **Import full history** to include it.
 - **Started after the server was added**: Rows that started after you added this server to Tracearr are skipped, even with **Import full history** on and even if Tracearr was down when they played. The import summary counts them as overlapping tracked history.
 - **Play time past the runtime**: With **Enrich with media metadata** on, a row recorded as running more than 60 seconds past the media runtime is skipped and counted in the import summary.
@@ -244,7 +275,7 @@ Pause time is stored as the plugin recorded it. A stream that sat paused for day
 
 ### Falling Back to Jellystat
 
-If the plugin has already been removed from your server, or you'd rather not reinstall it, Jellystat can still supply the plays from before you added the server. Use this path only for history the direct import cannot reach: a Jellystat backup import that covers the same plays as an earlier direct import will insert them again, because the Jellystat importer checks only its own record IDs.
+If the plugin has already been removed from your server, or you'd rather not reinstall it, Jellystat can still supply the plays from before you added the server. Plays that an earlier direct import already brought in are left out, so they don't count twice.
 
 1. **Install Jellystat** temporarily alongside your Jellyfin or Emby server
 2. **Import your Playback Reporting data into Jellystat**: in Jellystat, go to **Settings**, then **Task** → **Complete Sync with Jellyfin**, then **Task** → **Import Playback Reporting Plugin Data**
@@ -271,7 +302,7 @@ A tofa server added to Tracearr queues this import for itself, and it starts whe
 
 Records may be skipped for these reasons:
 
-- **User not found**: The tofa user doesn't exist in Tracearr. Sync your server first to add all users.
+- **User not found**: Tracearr could not save that account when it synced the server's users, or tofa has no name for it.
 - **Duplicate session**: Tracearr recorded the session itself, or an earlier import already brought it in.
 - **In-progress session**: A session still playing has no end yet and is skipped.
 
@@ -289,8 +320,31 @@ The import syncs the server's users first. Silo's history lists only finished pl
 
 Records may be skipped for these reasons:
 
-- **User not found**: The Silo user doesn't exist in Tracearr. Sync your server first to add all users.
+- **User not found**: Tracearr could not save that account when it synced the server's users, or Silo has no name for it.
 - **Duplicate session**: Tracearr recorded the session itself, or an earlier import already brought it in.
+
+## People Who Left the Server
+
+Tautulli, Jellystat, tofa and Silo imports keep the plays of people who are no longer on the server. Each of them gets an account that is marked as removed, with the name the source has for them. The import message says how many were added. To see them on **Users**, turn on the **Show removed** filter.
+
+If such an account shows up on the server again, the next user sync restores it. Tracearr doesn't match these people to anybody by name on its own. If one of them is somebody you already have under another account, [merge the two](/faq#how-do-i-merge-two-users-into-one-person).
+
+The Playback Reporting plugin stores no usernames, so its plays by people Tracearr doesn't know are skipped.
+
+## A Server You Moved or Reinstalled
+
+**You copied the data folder.** The server keeps its ID and its accounts. Import as usual. If the address changed, [change it in Edit Server](/configuration/servers#changing-the-url-or-api-key).
+
+**You did a fresh install.** The server has a new ID. On Plex, people keep their plex.tv accounts, so their plays import. On Jellyfin and Emby every account has a new ID too, so a backup of your old server looks the same as one of a stranger's server. Tracearr asks you which it is, with the checkbox **This is the same server from before a move or reinstall**:
+
+- **Jellystat** shows it when no play in the backup is by an account on the server, or when people in it have the username of an account there but another account ID. With it checked, people are matched by account ID first and then by username. Capital letters don't matter, and a username that several accounts on the server have is not matched. Everybody else is added as a [removed account](#people-who-left-the-server). Without it, the plays of people with a matching username are skipped, and a backup in which no account is known can't be started.
+- **Tautulli** shows it when it doesn't report the target server as its own. People on the server get their plays either way. With it checked, people who left are added as removed accounts. Without it, their plays are skipped.
+
+A Jellystat 2 backup names the servers in it, and Tracearr takes the one with your server's ID. If there is none, it asks which of the servers in the file is yours. Choosing one says that it is this server from before the move, and people are matched by username in the same way.
+
+After a fresh install some plays may import without a link to a title, because the server can use other IDs for the same titles. For a Jellyfin or Emby server a play is linked only when the title under its ID has the same name. Plays without a link appear in history and in the play counts, but not on the title's page. For Plex, see [Plays that import without a title](#plays-that-import-without-a-title).
+
+If the old server is still in Tracearr as an entry of its own, its plays are already there. Importing the same history into the new server counts them twice.
 
 ## After Importing
 
@@ -309,6 +363,6 @@ See the [FAQ](/faq) for more details on these jobs.
 
 You can run imports multiple times safely:
 
-- **Duplicate detection** — Sessions already in Tracearr are automatically skipped
-- **Stream details update** — Use the "Update existing records" option (Jellystat) to backfill codec/bitrate data on previously imported sessions
-- **Playback Reporting overlap guard** — Rows whose timestamps fall inside the range Tracearr already tracks for a server are skipped as overlapping, on top of duplicate detection. Rows that already arrived through a prior Jellystat import of the same plugin data are caught by duplicate detection instead. Enable **Import full history** to read everything from before the server was added; duplicate detection still keeps any row from landing twice.
+- **Duplicate detection**: Sessions already in Tracearr are automatically skipped
+- **Stream details update**: Use the "Update existing records" option (Jellystat) to backfill codec/bitrate data on previously imported sessions. It also adds the reasons for a transcode to plays that have none
+- **Playback Reporting overlap guard**: Rows whose timestamps fall inside the range Tracearr already tracks for a server are skipped as overlapping, on top of duplicate detection. Rows that already arrived through a prior Jellystat import of the same plugin data are caught by duplicate detection instead. Enable **Import full history** to read everything from before the server was added.

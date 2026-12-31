@@ -11,7 +11,7 @@ description: Change a Jellyfin, Emby, tofa or Silo server's URL or API key, give
 
 Connections lists every server Tracearr monitors. Drag a row by its handle to change the order.
 
-Each row shows the server's URL, its version and the date it was added. Badges beside the name show its state:
+Each row shows the server's URL, its version and the date it was added. Once Tracearr has seen the version change, the row also says since when, as in "Version 1.43.6 since Dec 28, 2026". Badges beside the name show its state:
 
 - **Real-time** or **Polling**, for whether sessions arrive as they happen. See [Real-Time Updates](/configuration/realtime).
 - **Update 1.2.3 available** (with the version) when the server runs an older release than its makers publish. A Silo server shows its build id as its version and never gets this badge, since Tracearr doesn't check Silo for updates.
@@ -22,6 +22,20 @@ Below that, a **Requests** line shows the server's [request history](/configurat
 
 On the right, **Sync** syncs the server's users and libraries now. Everything else is in the menu next to it (the three dots): **Edit**, **Open server**, the Seerr actions, unlinking your own account, **Mark as historical** or **Resume**, and **Remove**.
 
+### When a server was unreachable
+
+From 3.5.1 on, Tracearr records when a server stops answering and when it comes back. Earlier outages are not on record. The banner at the top of the page says since when a server has been unreachable and how many streams were playing, and the server's row on Connections has a line with one of these:
+
+- **Down now**: "Unreachable since 8:18 AM. 3 streams were playing."
+- **Down at the same time again and again**: "Unreachable every day around 3 AM, 6 times in the last 30 days", or the same for a day of the week.
+- **Otherwise the last time**: "Last unreachable Thu, Dec 10, for 20h 55m"
+
+**Show last 30 days** opens the list, with the start and length of each outage and any other server that went down within two minutes of it. Outages under 2 minutes are only counted, in the last line. "At most 3h 5m" means the server came back while Tracearr was not running, so the exact end is not known.
+
+"Token rejected" means the server answered but refused Tracearr's token or API key. The server itself was up, so nothing is said about streams.
+
+Automations run once when a server goes down and once when it comes back, also when Tracearr restarts in between. The message for a server that is back says how long it was down.
+
 ### Changing the URL or API key
 
 Click **Edit** in the row's menu to open **Edit Server**. For Jellyfin and Emby it has **Server URL**, **Public address** and **API Key** alongside the name and color. tofa has **Server URL** and **API Key**; its links open in tofa's web app, so it has no public address.
@@ -30,7 +44,7 @@ Silo has **Server URL**, **Public address** and **API Key**, and its key is repl
 
 The API Key field is always empty when the dialog opens, and leaving it empty keeps the saved key. If you deleted or regenerated the key on the media server, Tracearr keeps sending the old one and the server rejects it, so paste the new key in and click **Update**. The live connection to the server switches to the new key within 30 seconds.
 
-Before a new URL or key is saved, Tracearr checks that the key has administrator access at that URL. It then asks the server that answers for its ID and compares that with the ID it saved for this server. The two have to match, so you can move a server to a new IP, port or reverse proxy, but you can't point an existing entry at a different Jellyfin or Emby install. To monitor another server, add it with **Add Server**.
+Before a new URL or key is saved, Tracearr checks that the key has administrator access at that URL. It then asks the server that answers for its ID and compares that with the ID it saved for this server. The two have to match, so you can move a server to a new IP, port or reverse proxy, but you can't point an existing entry at a different Jellyfin or Emby install. To monitor another server, add it with **Add Server**. A server you reinstalled from scratch has a new ID as well; see [A server you moved or reinstalled](/getting-started/import#a-server-you-moved-or-reinstalled) for its history.
 
 A refused change shows a **Failed to update server** message with the reason:
 
