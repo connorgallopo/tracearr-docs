@@ -123,6 +123,10 @@ The rest of this section is procedure rather than pointers. [Collecting Logs](/t
 - [PostgreSQL refuses to start after I switched between standard and supervised](/getting-started/installation/supervised#how-it-differs-from-standard)
 - [The supervised container restarts in a loop and never turns healthy](/getting-started/installation/supervised#why-named-volumes-matter-here)
 - [The supervised container gets killed with exit code 137](/getting-started/installation/supervised#requirements)
+- [A page says that Tracearr is moving its database](/getting-started/installation/supervised#what-you-see)
+- [A notice says that Tracearr could not move its database to PostgreSQL 18](/getting-started/installation/supervised#when-it-stays-on-postgresql-15)
+- [The database takes twice the space since I updated to 3.6.0](/getting-started/installation/supervised#the-old-database)
+- [Tracearr doesn't start after I changed the database image](/upgrading#timescaledb-updates)
 - [Real-time updates die after 60 seconds on Kubernetes](/getting-started/installation/kubernetes#ingress)
 - [Job queues corrupt on the Redis I brought myself](/getting-started/installation/kubernetes#using-an-external-redis)
 - [I don't know how to update my Proxmox VE LXC](/upgrading#proxmox-ve)
@@ -229,6 +233,28 @@ TRUST_PROXY: "yes" is not an IP address or CIDR range. Use true, a hop count, or
 ```
 
 The server refuses to start on this too. `TRUST_PROXY` takes `true`, `false`, a hop count, or a comma-separated list of proxy IPs or CIDR ranges. See [Reverse Proxy](/configuration/environment#reverse-proxy).
+
+### The Database
+
+```
+The database can't move to PostgreSQL 18 while /data/postgres/18/postgresql.conf is a mount of its own.
+/data/postgres/18/postgresql.conf is a mount of its own, and a new database can't be put where something is mounted.
+```
+
+Remove the mount and start the container again. The file can be mounted there once the database exists. See [Your own PostgreSQL settings](/getting-started/installation/supervised#your-own-postgresql-settings).
+
+```
+The disk with /data/postgres is full or nearly full
+```
+
+The supervised image still has the database from before the move to PostgreSQL 18, and the lines below say why it stays. Free up space and restart the container. See [The old database](/getting-started/installation/supervised#the-old-database).
+
+```
+could not access file "timescaledb-2.25.0": No such file or directory
+The database "tracearr" is at TimescaleDB 2.25.0, and the database server has no library for that version
+```
+
+The database image was changed, and the TimescaleDB extension in the database is still at the old version. Tracearr 3.6.0 and newer update it by themselves unless `TIMESCALEDB_AUTO_UPDATE=false` is set or the database user may not do it. See [TimescaleDB updates](/upgrading#timescaledb-updates).
 
 ### Logs and the Debug Page
 

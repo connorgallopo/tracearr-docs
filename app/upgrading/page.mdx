@@ -30,9 +30,17 @@ TimescaleDB and Redis are persisted in a volume, so your database and configurat
 
 <Callout type="warning" title="3.4.0 on the supervised image: back up first">
   [Take a backup](/configuration/backup) before upgrading to 3.4.0. The supervised image updates
-  TimescaleDB inside your database on its first start, so going back to 3.3 needs that backup. The
-  regular image doesn't touch your database's TimescaleDB unless you set
+  TimescaleDB inside your database on its first start, so going back to 3.3 needs that backup. Up to
+  3.5, the regular image doesn't touch your database's TimescaleDB unless you set
   `TIMESCALEDB_AUTO_UPDATE=true`.
+</Callout>
+
+<Callout type="info" title="3.6.0: the database updates itself">
+  Most installs need nothing from you. The supervised image [moves its database to PostgreSQL
+  18](/getting-started/installation/supervised#the-move-to-postgresql-18) on the first start, which
+  takes longer than usual and needs free space for a second copy. In every setup, Tracearr now
+  [updates TimescaleDB](#timescaledb-updates) by itself. Going back to 3.5 needs a
+  [backup](/configuration/backup) from before the update.
 </Callout>
 
 ## Authentication Changes
@@ -102,6 +110,8 @@ docker compose -f docker-compose.supervised-example.yml pull tracearr
 docker compose -f docker-compose.supervised-example.yml up -d
 ```
 
+The first start of 3.6.0 or newer moves the database to PostgreSQL 18 and takes longer. Leave the container running until Tracearr opens. See [The move to PostgreSQL 18](/getting-started/installation/supervised#the-move-to-postgresql-18).
+
 ---
 
 ## Railway
@@ -122,11 +132,37 @@ This command is created automatically during installation. It pulls the latest v
 
 You can also update all community-script containers at once from the Proxmox host shell using the [update-apps](https://community-scripts.github.io/ProxmoxVE/scripts?id=update-apps) tool.
 
+The container has had PostgreSQL 18 from the start, so the move that 3.6.0 makes in the supervised image does not apply here. `apt upgrade` in the container can install a newer TimescaleDB, and Tracearr then [updates it in the database](#timescaledb-updates) the next time it starts.
+
 ---
 
 ## Unraid
 
-In the Unraid web UI, go to the **Docker** tab, find Tracearr, and click **Check for Updates** or **Update**. Unraid will pull the latest image and recreate the container.
+In the Unraid web UI, go to the **Docker** tab, find Tracearr, and click **Check for Updates** or **Update**. Unraid will pull the latest image and recreate the container. The first start of 3.6.0 or newer [moves the database to PostgreSQL 18](/getting-started/installation/supervised#the-move-to-postgresql-18), so give it time.
+
+---
+
+## TimescaleDB Updates
+
+TimescaleDB is an extension inside your database, and a newer database image does not update it there. From 3.6.0 on Tracearr does that itself in every setup, when it starts or shortly after the database image was changed. It takes about a second, and you have nothing to do.
+
+The update goes one way. An older database image cannot open the database afterwards, so take a [backup](/configuration/backup) before you change the image.
+
+**If Tracearr can't do it**, for example because its database user does not own the extension, it logs a warning with the command to run. It keeps working as long as the database server still has the old version. If the server no longer has it, Tracearr does not start until the update is done.
+
+**To do it yourself**, set `TIMESCALEDB_AUTO_UPDATE=false`. Tracearr then logs when an update is waiting. The supervised image ignores this setting, because it has no other way to open an older database. With the standard compose file, the update is:
+
+```bash
+docker compose -f docker-compose.pg18.yml stop tracearr
+docker exec tracearr-db psql -X -U tracearr -d tracearr -c 'ALTER EXTENSION timescaledb UPDATE'
+docker compose -f docker-compose.pg18.yml start tracearr
+```
+
+**With a connection pooler** such as PgBouncer in front of the database:
+
+- Run the command above on the database itself, not through the pooler.
+- In transaction mode, stop Tracearr before you change the database image and start it afterwards. Otherwise plays from the first seconds after the change can be lost.
+- If Tracearr keeps saying that it is starting up after you changed the image, as if the database were away, run the command by hand. This can happen when the database has the encoding `SQL_ASCII`, which `SHOW server_encoding` tells you.
 
 ---
 

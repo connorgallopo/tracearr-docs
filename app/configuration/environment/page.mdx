@@ -45,6 +45,7 @@ Tracearr uses environment variables for core configuration.
 | `IMAGE_CACHE_MAX_MB`           | Hard ceiling on the poster cache size in MB                                                                                                  | none                         |
 | `MAP_BASEMAP_PATH`             | A PMTiles map file of your own, used instead of the [world map](#world-map) in the image                                                     | none                         |
 | `BACKUP_DIR`                   | Directory for storing database backups                                                                                                       | `/data/backup`               |
+| `TIMESCALEDB_AUTO_UPDATE`      | `false` leaves updates of the TimescaleDB extension to you                                                                                   | `true`                       |
 | `ENCRYPTION_KEY`               | Key for destination secrets and email link signatures                                                                                        | derived from `JWT_SECRET`    |
 
 <Callout type="info" title="PORT in the Docker Compose files">
@@ -62,6 +63,8 @@ Tracearr requires TimescaleDB (PostgreSQL with the TimescaleDB extension) for ti
 ```bash
 DATABASE_URL=postgres://tracearr:password@localhost:5432/tracearr
 ```
+
+From 3.6.0 on, Tracearr updates the TimescaleDB extension in the database when the server has a newer version. `TIMESCALEDB_AUTO_UPDATE=false` turns that off, except in the supervised image. See [TimescaleDB updates](/upgrading#timescaledb-updates) for what to run instead, and for setups with a connection pooler.
 
 ## Redis Configuration
 

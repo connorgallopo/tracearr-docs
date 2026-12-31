@@ -12,8 +12,14 @@ The supervised image bundles PostgreSQL, Redis, and Tracearr into a single conta
 <Callout type="error" title="Bare-metal hosts only">
   This image is designed for **Unraid** and other bare-metal Docker hosts. Running it on VMs or
   nested container environments is unsupported. If you can run separate containers, use the standard
-  [Docker Compose](/getting-started/installation) setup instead — it's more flexible, uses less
-  memory, and runs a newer version of PostgreSQL.
+  [Docker Compose](/getting-started/installation) setup instead — it's more flexible and uses less
+  memory.
+</Callout>
+
+<Callout type="info" title="Updating to 3.6.0 or newer">
+  The image moves your database from PostgreSQL 15 to 18 by itself on the first start. Most installs
+  need nothing from you. [The move to PostgreSQL 18](#the-move-to-postgresql-18) has the free space
+  it needs, and what to do if Tracearr says that it could not move.
 </Callout>
 
 ## Requirements
@@ -49,16 +55,15 @@ Tracearr will be available at `http://localhost:3000`.
 |                 | Standard (Docker Compose)                                             | Supervised                                                                 |
 | --------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | **Containers**  | 3 (Tracearr, TimescaleDB, Redis)                                      | 1 (all bundled)                                                            |
-| **PostgreSQL**  | 18 (TimescaleDB HA)                                                   | 15 (TimescaleDB)                                                           |
+| **PostgreSQL**  | 18 (TimescaleDB HA)                                                   | 18 (TimescaleDB), 15 before 3.6.0                                          |
 | **Minimum RAM** | ~1GB                                                                  | 3GB                                                                        |
 | **Secrets**     | Manual (`.env` file)                                                  | Auto-generated on first boot                                               |
 | **Volumes**     | `timescale_data`, `redis_data`, `tracearr_backups`, `tracearr_images` | `tracearr_postgres`, `tracearr_redis`, `tracearr_data`, `tracearr_backups` |
 
-<Callout type="error" title="Don't mix PostgreSQL versions">
-  The supervised image runs PostgreSQL 15, while the standard compose uses PostgreSQL 18. The
-  on-disk binary format is incompatible between major versions — **you cannot switch between these
-  setups and reuse the same data volumes**. If you try, PostgreSQL will refuse to start. To switch,
-  follow [Moving to Docker Compose](#moving-to-docker-compose).
+<Callout type="error" title="Don't share data volumes between the two">
+  Both run PostgreSQL 18, but they keep the database in a different layout. **You cannot switch
+  between these setups and reuse the same data volumes**. If you try, the database will not start.
+  To switch, follow [Moving to Docker Compose](#moving-to-docker-compose).
 </Callout>
 
 ---
@@ -110,6 +115,86 @@ docker cp tracearr:/data/backup ./tracearr-backups
 See [Backup & Restore](/configuration/backup) for full documentation.
 
 For an explanation of why named volumes are used and why copying raw database files isn't safe, see [Docker Volumes & Backups](/getting-started/installation#docker-volumes--backups) on the Docker Compose page.
+
+---
+
+## The Move to PostgreSQL 18
+
+Up to 3.5, the supervised image ran PostgreSQL 15. From 3.6.0 on it runs PostgreSQL 18, and it moves an existing database by itself the first time it starts. There is no setting to change and no command to run. You can update from any older version directly, and new installs start on 18.
+
+If something is in the way, Tracearr starts on PostgreSQL 15 as before and the owner sees a notice with what to do.
+
+### What you see
+
+- While the database moves, Tracearr's address shows a page titled "Tracearr is moving its database to PostgreSQL 18". It opens Tracearr when it is ready. Plays during the move are not recorded.
+- How long it takes depends on the size of the database and the speed of the disk. In a test limited to two processor cores and 50 MB/s, a database of 930 MB took about a minute.
+- The container's log has the size of the database, a line about the progress every minute, and at the end `The database is on PostgreSQL 18 now.` `docker logs tracearr` shows it. On Unraid, click the Tracearr icon in the **Docker** tab and choose **Logs**, and use `tracearr-supervised` instead of `tracearr` in the commands on this page.
+- Leave the container running. If it stops, nothing is lost, and the next start begins the move again.
+
+Coming from 1.4.8 or older, it can take two starts. The first one updates Tracearr's statistics on PostgreSQL 15, and the log says that the database moves on the next one. Restart the container once when Tracearr is up.
+
+### Free space
+
+The new database is made next to the old one, so there has to be room for both on the disk that holds `/data/postgres`: **the size of the database plus 3 GB**. File systems that can share data between two copies of a file, such as btrfs and newer xfs, need a quarter of the size plus 3 GB.
+
+| Database | Free space needed | On btrfs or xfs |
+| -------- | ----------------- | --------------- |
+| 1 GB     | 4 GB              | 3.25 GB         |
+| 5 GB     | 8 GB              | 4.25 GB         |
+| 20 GB    | 23 GB             | 8 GB            |
+
+**Settings → Backup** shows the size of your database. The 3 GB are 2 GB of reserve and PostgreSQL's `max_wal_size`, which is 1 GB unless you changed it.
+
+Tracearr checks this before it copies anything. If the disk fills up during the copy anyway, the unfinished copy is deleted and Tracearr starts on 15.
+
+### The old database
+
+The old database stays until Tracearr has run on PostgreSQL 18 for 7 days, and is then deleted. Only time in which Tracearr is up counts. Until then the two together can take about twice the space.
+
+It goes earlier only if the disk is full or has less than 1 GB left, and Tracearr has already worked on 18 for an hour. Before that hour nothing is deleted. The log then says that the disk is full, and you have to free up some space and restart the container.
+
+Do not start an older image after the move. During the 7 days it would run the old database, and what it records there is not in the new one. When you return to 3.6.0 or newer, Tracearr goes on with the new database and **keeps the old one for good**, because it now has something the new one lacks. The log says so on every start.
+
+If you don't need that old copy, this deletes it. It first checks that Tracearr runs on the new database, and does nothing otherwise. Apart from the new database it removes everything in `/data/postgres`, including files you put there yourself:
+
+```bash
+docker exec tracearr sh -c '[ "$(psql -X -U postgres -Atc "SHOW data_directory")" = /data/postgres/18 ] && find /data/postgres -mindepth 1 -maxdepth 1 ! -name 18 ! -name PG_VERSION -exec rm -rf {} +'
+```
+
+### When it stays on PostgreSQL 15
+
+The owner sees one of two notices at the top of the page. Everything keeps working in the meantime. **Hide until Tracearr restarts** puts the notice away until the next start.
+
+**"It needs 8.00 GB of free space and 5.20 GB is free."** Free up space on that disk, then restart the container. Every start tries again.
+
+**"The reason is in the container's log."** Look for `The database could not be moved to PostgreSQL 18` in the log. The reason is below that line on every start:
+
+| The log says                                     | What to do                                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is a mount of its own`                          | Remove that mount and start the container again. See [Your own PostgreSQL settings](#your-own-postgresql-settings). This one has no headline in the log, and is tried again on every start. |
+| `The container was stopped or restarted 5 times` | Something restarts the container before the move is done, often a tool that watches whether it answers. Turn that off for the first start, then try again as below.                         |
+| `TimescaleDB could not be updated in:`           | The lines around it have the error and the name of the database. If it is a leftover you don't need, drop that database. If it is `tracearr`, [report it](/troubleshooting/reporting).      |
+| `timescaledb_toolkit is still in use`            | Something that is not part of Tracearr uses this extension, which the new image does not have. The lines below name it. Remove it if you don't need it.                                     |
+| Anything else                                    | [Report it](/troubleshooting/reporting) with the container's log. The zip from the debug page does not contain it.                                                                          |
+
+Apart from the mount, the same version does not try again by itself, but the next one does. To try again sooner, once the cause is gone:
+
+```bash
+docker exec tracearr rm /data/tracearr/database-move.json
+docker restart tracearr
+```
+
+### Your own PostgreSQL settings
+
+The settings in `postgresql.conf` come along. Those that PostgreSQL 18 does not accept are turned off, and the log names each one. The file is now `/data/postgres/18/postgresql.conf`.
+
+If you mount your own `postgresql.conf`, change the mount **only after the database has moved**:
+
+1. Update the image and leave the mount at `/data/postgres/postgresql.conf` as it is. Its values are copied.
+2. When the log says that the database is on PostgreSQL 18, copy the new file out: `docker exec tracearr cat /data/postgres/18/postgresql.conf > postgresql.conf`
+3. Mount that file at `/data/postgres/18/postgresql.conf` and remove the old mount, which no longer has any effect.
+
+With something mounted in `/data/postgres/18` before the move, the database stays on 15. A new install does not start with such a mount, so there too, add it after the first start. The mounted file has to be complete. With only your own lines in it, PostgreSQL runs without TimescaleDB and Tracearr does not start.
 
 ---
 

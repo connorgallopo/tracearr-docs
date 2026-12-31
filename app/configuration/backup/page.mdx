@@ -153,7 +153,7 @@ Do the same for backups you keep for later: make a new one after you have update
 ### Which backups can be restored
 
 - The backup has to come from the same Tracearr version or an older one.
-- The database server has to run the same PostgreSQL version as the backup's or a newer one. A backup from the all-in-one image (PostgreSQL 15) restores in the standard Docker Compose setup (PostgreSQL 18). The other direction does not work.
+- The database server has to run the same PostgreSQL version as the backup's or a newer one. The standard Docker Compose setup runs PostgreSQL 18, and so does the all-in-one image from 3.6.0 on. An all-in-one image that is still on 15 cannot restore a backup from 18.
 - The database image has to include the TimescaleDB version of the backup, or one that Tracearr knows to be compatible with it.
 
 If you use a `docker-compose.pg18.yml` from before August 2026, its database image is too old for backups from newer installs. Change the `image` line of the `timescale` service to:

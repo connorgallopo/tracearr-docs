@@ -58,19 +58,22 @@ In a Proxmox VE LXC the three services run under systemd, but only Tracearr keep
 
 The `supervised` image runs everything in one container under supervisord, which sends each program's two streams to its own file in `/var/log/supervisor/`. The debug page reads those files in a Log Explorer panel.
 
-| Log File             | What it holds              |
-| -------------------- | -------------------------- |
-| `tracearr.log`       | Application stdout         |
-| `tracearr-error.log` | Application stderr         |
-| `postgres.log`       | PostgreSQL stdout          |
-| `postgres-error.log` | PostgreSQL stderr          |
-| `redis.log`          | Redis stdout               |
-| `redis-error.log`    | Redis stderr               |
-| `supervisord.log`    | Supervisor process manager |
+| Log File                  | What it holds                                                                                                                          |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `tracearr.log`            | Application stdout                                                                                                                     |
+| `tracearr-error.log`      | Application stderr                                                                                                                     |
+| `postgres.log`            | PostgreSQL stdout                                                                                                                      |
+| `postgres-error.log`      | PostgreSQL stderr                                                                                                                      |
+| `remove-old-database.log` | What happens to the old database after the [move to PostgreSQL 18](/getting-started/installation/supervised#the-move-to-postgresql-18) |
+| `redis.log`               | Redis stdout                                                                                                                           |
+| `redis-error.log`         | Redis stderr                                                                                                                           |
+| `supervisord.log`         | Supervisor process manager                                                                                                             |
 
 Take both halves of a pair. A service picks its own stream, and the file named for errors is regularly the substantive one: supervisord routes stderr to the `-error.log` file, and PostgreSQL sends its entire server log to stderr. Tracearr runs the other way. On a measured install it wrote 19,110 lines to stdout against 24 to stderr.
 
 **Download All** packages every file that exists into `tracearr-logs-<timestamp>.zip`, through `GET /debug/logs/download`. That zip is what you attach to a bug report.
+
+The move to PostgreSQL 18 runs before these programs start, so it is not in any of the files. `docker logs tracearr` has it.
 
 <Callout type="warning">
   The Log Explorer returns at most 1000 lines and 256 KiB per file, newest first, and it cannot
